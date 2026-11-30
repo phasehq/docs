@@ -47,10 +47,13 @@ Commands:
   ai enable                         🪄 Enable the local Phase AI credential proxy
   ai disable                        🚫 Disable AI integrations
   ai status                         📡 Show Phase AI setup and proxy health
-  ai skill                          📄 Print the Phase AI skill document
   ai run                            🚀 Launch an AI Agent behind the Phase AI credential proxy
   ai exec                           ⚡ Execute one command behind a transient Phase AI credential proxy
-  relay start                       🛰️ Run a Phase AI relay for remote Agent sandboxes
+  ai guide                          📖 Print a Phase AI guide for Agents
+  ai skill                          📄 Print the Phase AI skill document to stdout
+  up                                🚇 Send this machine's traffic through Phase
+  down                              Stop sending this machine's traffic through Phase
+  status                            Show what phase up is doing
   users whoami                      🙋 See details of the current user
   users switch                      🪄 Switch between Phase users, orgs and hosts
   users logout                      🏃 Logout from phase-cli
@@ -122,7 +125,7 @@ For `token` mode, provide the following:
 - Email
 - Personal Access Token (PAT), Service Account Token, or Agent token
 
-An Agent token (`pss_agent:v1:…`) logs in as an AI Agent and its Workflow, for use with [Phase AI](/cli/ai). It is stored only in your OS keyring and can only be used with `phase ai` and `phase relay` commands.
+An Agent token (`pss_agent:…`) logs in as an AI Agent and its Workflow, for use with [Phase AI](/cli/ai). It is stored in your system keystore. An Agent login can use `phase ai`, `phase up`, and `phase secrets`, `phase run`, `phase apps list` and `phase init` for the apps its Workflow has access to; it can't use `phase shell` or dynamic secrets.
 
 Obtain a Personal Access Token (PAT) from the [Phase Console](https://console.phase.dev) by going to Access Control -> Authentication -> Personal Access Tokens -> + `Create Token`.
 
@@ -1089,51 +1092,36 @@ Notes:
 
 ## 🥷 `ai`
 
-Give AI coding agents workflow-scoped access to third-party services through [Phase AI](/cli/ai). Agents run behind a local proxy that swaps decoy credentials for the live ones in the Workflow's Connections. The `ai` commands also control how agents can read Phase application secrets.
+Give AI coding tools an Agent identity in Phase with [Phase AI](/cli/ai): Connections to third-party services through a local proxy that swaps decoy credentials for live ones, scoped access to app secrets, and secret values replaced before they reach a model.
 
-See [Phase AI](/cli/ai) for a setup guide and the [Phase AI control API](/cli/ai/control-api) for the API Agents use.
+See [Phase AI](/cli/ai) for a setup guide and the [Phase AI control API](/cli/ai/control-api) for the API AI tools use.
 
 ### 🪄 `ai enable`
 
-Enable Phase AI for a harness. It creates the proxy's CA and offers to trust it, installs the Phase skills and the harness's hook or plugin, and asks whether AI agents may read secret values. This command **cannot be run by AI agents**; run it yourself.
+Enable Phase AI for an AI tool. It creates the Phase AI CA and offers to trust it, installs the `phase-cli` skill and the tool's hook or plugin, and on macOS and Linux offers to read the machine's model traffic with [`phase up`](#up). This command **cannot be run by AI tools**; run it yourself.
 
 Usage:
 
 ```fish
-# Interactive: choose the harness, CA trust and secret visibility
+# Interactive: choose the tool, CA trust and the tunnel
 > phase ai enable
 
 # Non-interactive
-> phase ai enable --harness claude-code --trust-ca --mask
-> phase ai enable --harness codex --workflow <workflowId>
+> phase ai enable --harness claude-code --trust-ca --tunnel
+> phase ai enable --harness codex --workflow <workflowId> --tunnel=false
 ```
 
 Options:
 
-- `--harness`: `claude-code`, `cursor`, `codex`, `opencode`, `devin` or `copilot`. Run it again with another harness to add one; existing integrations stay installed.
-- `--workflow`: the default Agent Workflow for `phase ai run` and `phase ai exec` when you are logged in as yourself. Not needed with an Agent token login.
+- `--harness`: `claude-code`, `cursor`, `codex`, `opencode` or `copilot`. Run it again with another tool to add one; the tools you set up before stay set up.
+- `--workflow`: the default Agent Workflow when you are logged in as yourself. Not needed with an Agent token login.
 - `--trust-ca`: trust the Phase AI CA for your user without a prompt. `--trust-ca=false` declines.
-- `--mask` / `--no-mask`: hide or show secret values from `phase secrets` commands run by AI agents.
+- `--tunnel`: read this machine's model traffic with the Phase tunnel, as `phase up` does, without a prompt. `--tunnel=false` declines. macOS and Linux only.
 - `--path`: install the skill to a custom path.
-- `--mode`: the proxy mode. Only `local` is supported.
-
-Secret visibility:
-
-<Note>
-Sealed secret values are **always** hidden from AI tools regardless of this setting. This is a hard security boundary — sealed secrets (API keys, tokens, passwords) can only be created/updated with random generation and their values never appear in AI conversations.
-</Note>
-
-**Value visibility by type and setting:**
-
-| Secret Type | `maskSecretValues: true` (default) | `maskSecretValues: false` |
-| ----------- | ---------------------------------- | ------------------------- |
-| `sealed`    | Hidden                             | Hidden                    |
-| `secret`    | Hidden                             | Visible                   |
-| `config`    | Visible                            | Visible                   |
 
 ### 🚫 `ai disable`
 
-Disable Phase AI. Stops the proxy, removes the Phase AI shell environment so commands use your usual credentials again, and removes the hooks, plugins and runtime skill that `phase ai enable` installed. Your settings, the CA and the `phase-cli-app-secrets` skill are kept for a later `phase ai enable`. AI agents cannot run it.
+Disable Phase AI. Stops the proxy and the tunnel `ai enable` started, removes the Phase AI shell environment so commands use your usual credentials again, and removes the hooks, plugins and skill that `phase ai enable` installed. Your login and settings are kept for a later `phase ai enable`. AI tools cannot run it.
 
 ```fish
 > phase ai disable
@@ -1141,7 +1129,7 @@ Disable Phase AI. Stops the proxy, removes the Phase AI shell environment so com
 
 ### 📡 `ai status`
 
-Show Phase AI's setup and health: harnesses, login and Workflow, the proxy, the Workflow's Connections and their state, the CA and the installed skills. It never sends credentials.
+Show Phase AI's setup and health: tools, login and Workflow, the proxy, the Workflow's Connections and their state, leak protection, the CA and the installed skills. It never sends credentials.
 
 ```fish
 > phase ai status
@@ -1149,22 +1137,24 @@ Show Phase AI's setup and health: harnesses, login and Workflow, the proxy, the 
 
 ### 🚀 `ai run`
 
-Launch an AI Agent harness behind the Phase AI proxy.
+Start an AI tool behind the Phase AI proxy. The proxy reads the tool's model traffic, and the tool keeps running when its Connections change.
 
 ```fish
 > phase ai run -- claude
+> phase ai run -- claude remote-control
 ```
 
 Options:
 
-- `--workflow`: the Agent Workflow to use. Defaults to the one from `phase ai enable --workflow`; ignored with an Agent token login.
+- `--workflow`: the Agent Workflow to use. Defaults to the one from `phase ai enable --workflow`; not used with an Agent token login.
 - `--harness`: a label for a launcher `run` doesn't recognise.
+- `--replace`: stop the proxy that other AI tool sessions are using and run here. They carry on without Phase until this command ends. Only a person can use it.
 - `--listen`: the proxy's loopback address. Default `127.0.0.1:9543`.
-- `--lockdown`: block hosts that aren't bound to a Connection.
+- `--lockdown`: block hosts no Connection covers.
 
 ### ⚡ `ai exec`
 
-Run one command behind the Phase AI proxy. It reuses a running Phase AI proxy when there is one, and otherwise starts a short-lived one for the command.
+Run one command behind the Phase AI proxy. It uses the session's proxy or the one the tool hooks keep running, and otherwise starts a short-lived one for the command.
 
 ```fish
 > phase ai exec -- aws s3 ls
@@ -1176,9 +1166,18 @@ Options:
 - `--connection`: the Connection to use when a service has several.
 - `--workflow`, `--listen`, `--lockdown`: as for `ai run`.
 
+### 📖 `ai guide`
+
+Print one topic of the guidance Phase gives AI tools, or list the topics: `connections`, `custom-http`, `access-rules`, `app-secrets`, `workflow-context` and `troubleshooting`. Works without a login or a Phase AI session.
+
+```fish
+> phase ai guide
+> phase ai guide access-rules
+```
+
 ### 📄 `ai skill`
 
-Print the Phase AI runtime skill (`phase-cli-ai-relay`) to stdout.
+Print the Phase AI skill (`phase-cli`) to stdout.
 
 ```fish
 > phase ai skill
@@ -1187,14 +1186,21 @@ Print the Phase AI runtime skill (`phase-cli-ai-relay`) to stdout.
 
 ### AI Security Guardrails
 
-When the CLI detects it is being run by an AI agent:
+With an **Agent token login**:
 
-1. **Output redaction**: `secrets list`, `secrets get`, and `secrets export` automatically redact values based on secret type and `ai.json` settings. Redacted values show as `[REDACTED]`.
+1. `secrets list` and `secrets get` show `secret` and `sealed` values as `[REDACTED]`; `config` values are shown.
+2. `secrets export` and `run` hand out real values only where Phase reads the model traffic of the AI tool the command runs under (`phase up`, or a tool started with `phase ai run`). Otherwise they are refused. See [Leak protection](/cli/ai#leak-protection).
+3. `phase shell`, dynamic secrets, personal overrides and offline mode are not available.
+
+With **your own login**, when the CLI detects it is being run by an AI tool and Phase AI is enabled:
+
+1. **Output redaction**: `secrets list`, `secrets get` and `secrets export` show `secret` and `sealed` values as `[REDACTED]`; `config` values are shown.
 2. **Blocked commands**: `phase run` refuses to execute commands that dump environment variables (`printenv`, `env`, `export`, `set`, `declare`, `compgen`), since these would expose injected secrets.
 3. **Shell blocked**: `phase shell` is entirely blocked in AI mode to prevent unrestricted access to injected secrets.
-4. **AI commands blocked**: `phase ai enable` and `phase ai disable` cannot be run by AI agents.
 
-**AI agent detection** works via environment variables set by supported tools:
+For every login, AI tools can't run `phase ai enable`, `phase ai disable` or `phase ai run --replace`.
+
+**AI tool detection** works via environment variables set by supported tools:
 - Claude Code: `CLAUDECODE=1`
 - Cursor: `CURSOR_AGENT=1`
 - OpenAI Codex: `CODEX=1`
@@ -1203,23 +1209,39 @@ When the CLI detects it is being run by an AI agent:
 
 ---
 
-## 🛰️ `relay`
+## 🚇 `up`
 
-### `relay start`
-
-Run a [Phase AI relay](/cli/ai/relay): a Phase AI proxy that remote Agent sandboxes reach over TLS. Requires an Agent token login (`phase auth --mode token`) and a TLS certificate for the relay's DNS name that the sandboxes trust. It prints a one-line bootstrap to run in each sandbox.
+Send this machine's traffic through the Phase Interceptor, with no proxy settings in any program. Traffic for your Connections' hosts gets live credentials in place of decoys; the model traffic of the AI tools Phase knows is read for those tools' own processes, so that secret values are replaced before they reach a model; everything else passes through unread. The first run installs a small helper, which asks for your password once. macOS and Linux only. See [Read model traffic with `phase up`](/cli/ai#read-model-traffic-with-phase-up).
 
 ```fish
-> phase relay start --advertise-host relay.example.ts.net --tls-cert relay.crt --tls-key relay.key
+> phase up
 ```
 
 Options:
 
-- `--advertise-host`: required. The DNS name sandboxes dial; the certificate must cover it.
-- `--tls-cert`, `--tls-key`: required. The certificate chain and its private key (PEM). The key must be readable only by you.
-- `--tls-ca`: the root certificates that issued `--tls-cert`, for private PKI.
-- `--listen`: the bind address. Default `0.0.0.0:9543`; the PostgreSQL adapter uses the next port.
-- `--lockdown`: block hosts that aren't bound to a Connection.
+- `--workflow`: the Agent Workflow whose Connections to use, for a login of your own. Defaults to the one set with `phase ai enable`.
+- `--reinstall-helper`: install the helper again, even if it's current.
+
+### `down`
+
+Stop sending this machine's traffic through Phase.
+
+```fish
+> phase down
+> phase down --uninstall
+```
+
+Options:
+
+- `--uninstall`: also remove the helper.
+
+### `status`
+
+Show what `phase up` is doing: whether Phase is in the path, the engine, your Connections, how many flows went through, and which tools' model traffic is read.
+
+```fish
+> phase status
+```
 
 ---
 ## 👥 `users`

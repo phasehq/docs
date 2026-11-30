@@ -4,32 +4,30 @@ import { DocActions } from '@/components/DocActions'
 export const metadata = {
   title: 'Phase AI',
   description:
-    'Give AI coding agents workflow-scoped access to third-party services through the Phase CLI, without exposing live credentials.',
+    'Give AI coding tools an Agent identity in Phase: Connections to third-party services with live credentials kept out of reach, scoped access to app secrets, and secret values replaced before they reach a model.',
 }
 
 <Tag variant="small">CLI</Tag>
 
 # Phase AI
 
-Phase AI gives AI coding agents access to third-party services, such as HTTP APIs, AWS and PostgreSQL, through Connections approved in the Phase Console. The Agent's processes only ever see decoy credentials. A local proxy run by the Phase CLI swaps them for the live credential on the way out, enforces which Connections the Agent can use, and blocks calls that would mint new credentials. {{ className: 'lead' }}
+Phase AI gives AI coding tools, such as Claude Code, Codex, Cursor and OpenCode, their own identity in Phase: an **Agent**. An Agent uses third-party services through **Connections** that a member approves in the Phase Console, reads the app secrets a member grants it, and never sees a live credential. Secret values that Phase hands out are replaced with placeholders before they reach a model. {{ className: 'lead' }}
 
 <DocActions />
 
 ## How it works
 
-- An **Agent** is an AI coding agent registered in the Phase Console. Each Agent has one or more **Workflows**, and each Workflow has its own **Connections**.
-- A **Connection** links a Workflow to a service through an **Integration credential**, for example an AWS access key or a PostgreSQL login.
-- On your machine, the CLI runs a proxy at `127.0.0.1:9543` (and a PostgreSQL adapter at `127.0.0.1:9544` when the Workflow has a PostgreSQL Connection). Processes behind it get decoy credentials and proxy settings in their environment.
-- When a request goes to a host bound to one of the Workflow's Connections, the proxy checks it, replaces the decoy with the live credential, and reports an event to the Console. Requests to other hosts pass through untouched.
-- Agents use the [Phase AI control API](/cli/ai/control-api) at `http://phase.invalid` to see their Connections and to ask a human for a new or updated credential. The human approves the request in the Console.
-
-The live credential never leaves the proxy, and the Agent never sees your Phase login.
+- An **Agent** is an AI coding tool registered in the Phase Console. Each Agent has one or more **Workflows**, and each Workflow has its own **Connections**.
+- A **Connection** gives a Workflow a credential for a service: AWS, PostgreSQL, GitHub, a custom HTTP API, and [more](#connections). A Connection to a Phase app gives the Workflow access to that app's secrets.
+- The part of Phase that sits in the traffic path is the **Phase Interceptor**. It is either a local proxy, which a tool's hooks or `phase ai run` start, or the tunnel that `phase up` brings up. The Phase Interceptor swaps decoy credentials for live ones on calls to a Connection's hosts, applies the Connection's access rules, and reads what AI tools send to their model providers so that secret values can be replaced there.
+- The processes of an AI tool only ever get **decoys**. The live credential stays inside the Phase Interceptor.
+- Agents use the [Phase AI control API](/cli/ai/control-api) at `http://phase.invalid` to see their Connections and to ask a member for access. The member approves or denies the request in the Console.
 
 ## Prerequisites
 
 - The [Phase CLI](/cli/install), installed and up to date.
-- An Agent and a Workflow in the Phase Console, with at least one Connection, or permission to approve the Agent's requests for one.
-- A supported harness: Claude Code, Cursor, Codex, OpenCode, Devin (preview) or VS Code Copilot. Any other Agent can run through [`phase ai run`](#run-an-agent-or-a-command).
+- An Agent and a Workflow in the Phase Console. The Workflow needs no Connections to start: the Agent asks for what it needs.
+- A supported AI tool: [Claude Code](/integrations/agents/claude-code), [Codex](/integrations/agents/codex), [Cursor](/integrations/agents/cursor), [OpenCode](/integrations/agents/opencode) or [VS Code Copilot](/integrations/agents/vscode-copilot). Any other tool can run through [`phase ai run`](#run-a-tool-or-a-command).
 
 ## Set up
 
@@ -37,57 +35,59 @@ The live credential never leaves the proxy, and the Agent never sees your Phase 
 
 Phase AI needs a login that names a Workflow. There are two ways to get one.
 
-**With an Agent token** (recommended). Create a token for the Agent's Workflow in the Phase Console, then log in with it:
+**With an Agent token** (recommended). Create a token for the Agent in the Phase Console, then log in with it:
 
 ```fish
 phase auth --mode token
 ```
 
-Paste the token when prompted. It looks like `pss_agent:v1:…`. The token is stored only in your OS keyring, and the Workflow comes from the token itself.
+Paste the token when prompted. It starts with `pss_agent:`. The token is stored in your system keystore, and the Workflow comes from the token itself.
 
+```text
+✅ AI Agent authentication successful: release-bot / Default (acme). This login can use phase ai, and phase secrets, phase run, phase apps list and phase init for the apps its Workflow has access to.
 ```
-✅ AI Agent authentication successful: release-bot / Default (acme). This login can use only phase ai commands.
-```
 
-An Agent token can only be used with `phase ai` and `phase relay` commands. It cannot read application secrets: `phase secrets`, `phase run`, `phase shell` and the other secrets commands refuse it.
+An Agent login can use `phase ai`, `phase up`, and `phase secrets`, `phase run`, `phase apps list` and `phase init` for the apps a member granted its Workflow. It can't use `phase shell`, dynamic secrets, personal overrides or offline mode. See [App secrets](#app-secrets).
 
-**With your own login.** If you are logged in with `phase auth` or a Personal Access Token, set a default Workflow when you enable Phase AI with `phase ai enable --workflow <workflowId>`, or pass `--workflow` to `phase ai run` and `phase ai exec`.
+**With your own login.** If you are logged in with `phase auth` or a Personal Access Token, set a default Workflow when you enable Phase AI with `phase ai enable --workflow <workflowId>`, or pass `--workflow` to `phase ai run`, `phase ai exec` and `phase up`.
 
-### 2. Enable Phase AI for your harness
+### 2. Enable Phase AI for your tool
 
-Run this yourself, in your own terminal. AI agents are not allowed to run it.
+Run this yourself, in your own terminal. AI tools are not allowed to run it.
 
 ```fish
 phase ai enable --harness claude-code
 ```
 
-Use `claude-code`, `cursor`, `codex`, `opencode`, `devin` or `copilot`. Without `--harness`, the command asks which harness to set up. Run it again with another `--harness` to add more; existing integrations stay installed.
+Use `claude-code`, `codex`, `cursor`, `opencode` or `copilot`. Without `--harness`, the command asks which tool to set up. Run it again with another `--harness` to add one; the tools you set up before stay set up.
 
 `phase ai enable`:
 
-1. Creates a local certificate authority (CA) for the proxy, and offers to trust it for your user. See [The proxy CA](#the-proxy-ca).
-2. Installs two skills for the harness: `phase-cli-ai-relay`, which teaches the Agent to use the proxy, Connections and requests, and `phase-cli-app-secrets`, for Phase application secrets.
-3. Installs the harness's hook or plugin, which starts the proxy in the background when the Agent needs it.
-4. Asks whether AI agents may read secret values from `phase secrets` commands. Pass `--mask` or `--no-mask` to answer without a prompt.
+1. Creates a local certificate authority (CA) for the Phase Interceptor and offers to trust it for your user. See [The Phase AI CA](#the-phase-ai-ca).
+2. Installs the `phase-cli` skill for the tool, which teaches it how to use Connections, app secrets and requests. The tool can read more with `phase ai guide`.
+3. Installs the tool's hook or plugin, which starts the local proxy in the background when the tool needs it.
+4. For Claude Code, sets `NODE_EXTRA_CA_CERTS` in Claude Code's own settings so that Claude Code's process trusts the Phase AI CA. A value you set yourself is left alone.
+5. On macOS and Linux, offers to read this machine's model traffic with [`phase up`](#read-model-traffic-with-phase-up). Pass `--tunnel` or `--tunnel=false` to answer without a prompt.
 
-It ends with the steps to take before the harness can use Phase.
+It ends with any step you have to take, and a first prompt to try.
 
-### 3. Restart the harness
+### 3. Start the tool
 
-Fully quit and restart the harness, start a new chat or session, and repeat your original prompt. For Codex, first open the Codex CLI, run `/hooks`, and trust every hook from `phase-ai-bootstrap@phase-cli-local`.
+Open a new session or chat in the tool and try the prompt `phase ai enable` suggests. Restart the tool only if it does not pick up Phase. For Codex, first open the Codex CLI, run `/hooks`, and trust every hook from `phase-ai-bootstrap@phase-cli-local`.
 
-## How each harness uses Phase
+After you update the Phase CLI, run `phase ai enable` again to refresh the skill and the hooks.
 
-| Harness | What `phase ai enable` installs | How commands use Phase |
+## How each tool uses Phase
+
+| Tool | What `phase ai enable` installs | How commands use Connections |
 | --- | --- | --- |
-| Claude Code | Skills in `~/.claude/skills/` and the `phase-ai-bootstrap` hook plugin | Automatic. Every shell command uses Phase-managed credentials while the proxy runs. |
-| OpenCode | Skills in `~/.config/opencode/skills/` and the plugin `~/.config/opencode/plugins/phase-ai-bootstrap.js` | Automatic, as for Claude Code. |
-| Cursor | Skills in `~/.cursor/skills/` and the plugin `~/.cursor/plugins/local/phase-ai-bootstrap/` | Explicit. Ordinary commands keep their usual credentials; the Agent runs Phase-managed commands with `phase ai exec`. |
-| Codex | Skills in `~/.agents/skills/` and the `phase-ai-bootstrap` plugin from a local marketplace (needs the Codex CLI on `PATH`) | Explicit, as for Cursor. |
-| Devin (preview) | Skills in `~/.agents/skills/` and hooks in Devin's `config.json` | Explicit, as for Cursor. |
-| VS Code Copilot | Skills in `~/.copilot/skills/` only | Explicit, with `phase ai exec`. |
+| Claude Code | The skill in `~/.claude/skills/phase-cli/` and the `phase-ai-bootstrap` hook plugin | Automatic. Every shell command uses the Workflow's Connections while the proxy runs. |
+| OpenCode | The skill in `~/.config/opencode/skills/phase-cli/` and the plugin `~/.config/opencode/plugins/phase-ai-bootstrap.js` | Automatic, as for Claude Code. |
+| Codex | The skill in `~/.agents/skills/phase-cli/` and the `phase-ai-bootstrap` plugin from a local marketplace (needs the Codex CLI on `PATH`) | Explicit. Ordinary commands keep their usual credentials; the tool runs Phase-managed commands with `phase ai exec`. |
+| Cursor | The skill in `~/.cursor/skills/phase-cli/` and the plugin `~/.cursor/plugins/local/phase-ai-bootstrap/` | Explicit, as for Codex. |
+| VS Code Copilot | The skill in `~/.copilot/skills/phase-cli/` only | Explicit, with `phase ai exec`. |
 
-In Claude Code and OpenCode, the harness's shell loads the Phase AI environment before each command, so provider CLIs and HTTP clients use the Workflow's Connections without a wrapper. Each session and prompt carries a `Phase AI:` status line. If the proxy isn't running, commands run with your usual credentials.
+In Claude Code and OpenCode, the tool's shell loads the Phase AI environment before each command, so provider CLIs and HTTP clients use the Workflow's Connections without a wrapper. Each session and prompt carries a `Phase AI:` status line. If the proxy isn't running, commands run with your usual credentials.
 
 <Note>
 In Codex's default sandbox, each Phase call needs Codex's network approval. To skip it, set `network_access = true` under `[sandbox_workspace_write]` in `~/.codex/config.toml`.
@@ -99,35 +99,38 @@ In Codex's default sandbox, each Phase call needs Codex's network approval. To s
 phase ai status
 ```
 
-```
+```text
 Phase AI:    enabled, local proxy
 Harnesses:   claude-code, codex
 Login:       release-bot, Workflow Default @ https://console.phase.dev
 Proxy:       running (pid 48213, up 1h05m)
 Connections: Analytics DB (postgres): ready
              AWS prod (aws): expired
+Leaks:       censor (secrets in model traffic are replaced with placeholders); 12 secrets known; inventory kept across restarts (9 loaded at start)
 Environment: /Users/alex/.phase/ai/env.sh (proxy routing active)
 CA:          /Users/alex/.phase/ai/ca.pem, expires 2027-01-20
-Skills:      /Users/alex/.claude/skills/phase-cli-ai-relay/SKILL.md
+Skills:      /Users/alex/.claude/skills/phase-cli/SKILL.md
 ```
 
-Status never sends a credential. It reads local files and asks the running proxy for its [status](/cli/ai/control-api#get-status). A Connection is `ready`, `expired` (its credential's expiry has passed) or `unavailable`.
+Status never sends a credential. It reads local files and asks the running proxy for its [status](/cli/ai/control-api#get-status). A Connection is `ready`, `expired` (the credential's expiry or the Workflow's time-limited access has passed) or `unavailable`; an app Connection is `active` or `expired`. The `Leaks:` line is [leak protection](#leak-protection).
 
-## Run an Agent or a command
+For the tunnel, run `phase status` instead. See [Read model traffic with `phase up`](#read-model-traffic-with-phase-up).
 
-`phase ai enable` must have been run first; both commands need Phase AI to be enabled.
+## Run a tool or a command
+
+Both commands need Phase AI to be enabled first.
 
 ### `phase ai exec`
 
-Run one command with Phase-managed credentials:
+Run one command with the Workflow's Connections:
 
 ```fish
 phase ai exec -- aws s3 ls
 ```
 
-If a Phase AI proxy is already running, because a harness started it or because you are inside a Phase-managed shell, `exec` reuses it. Otherwise it starts a short-lived proxy and session for the command and closes them when the command exits. The command's exit code is passed through.
+Inside a Phase AI session, `exec` uses that session's proxy. Otherwise it uses the proxy the tool hooks keep running, and with neither it starts a short-lived proxy for the command and stops it when the command exits. The command's exit code is passed through.
 
-When the Workflow has several Connections for one service, pick one with `--connection` and the Connection ID from `phase ai status`:
+When the Workflow has several Connections for one service, pick one with `--connection` and the Connection ID from `phase ai status` or `http://phase.invalid/v1/status`:
 
 ```fish
 phase ai exec --connection 3f2b8c1e-5a7d-4e9f-b0c4-1d2e3f4a5b6c -- aws sts get-caller-identity
@@ -137,25 +140,35 @@ Without it, a request that matches more than one Connection is refused (`ambiguo
 
 ### `phase ai run`
 
-Launch an Agent harness with every command it runs behind the proxy:
+Start an AI tool with everything it runs behind the proxy:
 
 ```fish
 phase ai run -- claude
 ```
 
-`run` recognises `claude`, `cursor-agent`, `codex`, `opencode`, `devin`, `goose` and `amp`. For any other launcher, pass a label with `--harness`. For one-off commands use `exec` instead.
+`run` recognises `claude`, `codex`, `cursor-agent`, `opencode`, `goose` and `amp`. For another launcher, pass a label with `--harness`. For one-off commands use `exec` instead.
 
-A `run` session can't be renewed in place. When it expires, or when an approved request needs a restart (`runtimeAction: restart_required`), the CLI stops the Agent and asks you to run `phase ai run` again.
+A tool started with `phase ai run` has its model traffic read by the proxy, so with an Agent login it can be handed secret values without `phase up`. See [Leak protection](#leak-protection).
+
+**When Connections change.** A tool started with `phase ai run` keeps running when a member approves, changes or removes one of its Connections, or when access expires. The proxy starts again under it, on the same address, with the same password and CA, and still accepts the decoys it handed out before. The tool itself keeps the environment it was started with, so later commands pick up the change this way:
+
+- Claude Code and OpenCode load the run's current environment before each command, from the file named in `PHASE_AI_RUN_ENVIRONMENT`. Nothing needs to be done.
+- In any other tool, run the command as `phase ai exec -- <command>` inside the session.
+
+The run ends only when the command exits, when you interrupt it, or when the Console says its access was revoked (the Agent or its Workflow was disabled or deleted, or the token was deleted or expired). While the Console can't be reached, the proxy keeps trying.
+
+**When the tool hooks already run a proxy.** One Phase proxy runs on a machine at a time. If Claude Code or OpenCode sessions are using the hook proxy, `phase ai run` says so and prints the same command with `--replace`. With `--replace` it stops that proxy and runs here; those sessions carry on without Phase until this command ends. Only a person can use `--replace`: a command an AI tool started is refused.
 
 ### Options
 
 | Flag | Command | Description |
 | --- | --- | --- |
-| `--workflow <id>` | `run`, `exec` | The Agent Workflow to use. Defaults to the one set with `phase ai enable --workflow`. Ignored with an Agent token login, which names its own Workflow. |
+| `--workflow <id>` | `run`, `exec` | The Agent Workflow to use. Defaults to the one set with `phase ai enable --workflow`. Not used with an Agent token login, which names its own Workflow. |
 | `--connection <id>` | `exec` | The Connection to use when a service has several. |
 | `--harness <label>` | `run` | A label for a launcher `run` doesn't recognise. |
+| `--replace` | `run` | Stop the proxy that other AI tool sessions are using and run here. |
 | `--listen <address>` | `run`, `exec` | The proxy's loopback address. Default `127.0.0.1:9543`. |
-| `--lockdown` | `run`, `exec` | Block hosts that aren't bound to a Connection, instead of passing them through. |
+| `--lockdown` | `run`, `exec` | Block hosts that no Connection covers, instead of passing them through. |
 
 ### The process environment
 
@@ -165,36 +178,206 @@ Processes behind the proxy get:
 | --- | --- |
 | `PHASE_AI_ENABLED` | `1` |
 | `HTTP_PROXY`, `HTTPS_PROXY` (and lowercase) | The proxy URL, with a per-process password that only works with this proxy. |
-| `NO_PROXY` (and lowercase) | `127.0.0.1,localhost,::1`, plus your own entries that don't cover a bound host. |
-| `PHASE_AI_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS` | A CA bundle that includes the proxy CA. |
+| `NO_PROXY` (and lowercase) | `127.0.0.1,localhost,::1`, plus your own entries that don't cover a Connection's host. |
+| `PHASE_AI_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`, `AWS_CA_BUNDLE` | A CA bundle that includes the Phase AI CA. |
 | `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, `PIP_CERT`, `DENO_CERT` and similar | The same bundle, when the CLI found your system's CA store to merge it with. |
-| Provider variables | Decoys and settings for each Connection, for example `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, or `PGHOST`, `PGPORT`, `PGUSER` and `PGPASSWORD`. Conflicting variables such as `AWS_PROFILE` or `DATABASE_URL` are unset. |
+| Provider variables | Decoys and settings for each Connection, for example `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, `PGHOST`, `PGPORT`, `PGUSER` and `PGPASSWORD`, or `GITHUB_TOKEN` and `GH_TOKEN`. Conflicting variables such as `AWS_PROFILE` are unset. |
+| `PHASE_AI_RESERVED_ENV` | The names of the Connections' variables. `phase run` never lets an app secret replace one of them. |
+| `PHASE_AI_RUN_ENVIRONMENT` | Under `phase ai run`: the file that holds the run's current environment. |
 
 `PHASE_SERVICE_TOKEN` and `PHASE_AGENT_TOKEN` are always removed. When two Connections share a service, neither one's provider variables are set; use `--connection`.
 
-## Supported services
+## Remote sessions
 
-Phase Console defines which services Phase AI can manage; Agents read the current list from [`/v1/capabilities`](/cli/ai/control-api#get-capabilities).
+A remote session is one you drive from another device while the AI tool runs on this machine. Phase reads its model traffic like any other session's, as long as the tool's process runs behind the Phase Interceptor.
 
-- **AWS**: requests are signed with the decoy key and re-signed by the proxy with the live key. Presigned URLs are not supported, and calls that mint new credentials (such as `sts:AssumeRole`, `sts:GetSessionToken`, `iam:CreateAccessKey` and `ecr:GetAuthorizationToken`) are refused. Live keys are redacted from responses.
-- **PostgreSQL**: clients connect to the local adapter on port `9544` over TLS (`PGSSLMODE=verify-full`) with the decoy password, and the proxy logs in to the database as the real user. Replication connections are refused.
+- **Claude Code Remote Control.** Start it behind the proxy: `phase ai run -- claude remote-control`. The sessions it starts inherit the proxy.
+- **Codex remote control.** Codex's background service would run outside the proxy, so stop it first with `codex remote-control stop`, then run Codex in the foreground behind the proxy: `phase ai run -- codex remote-control --no-daemon`.
+- **OpenCode's mobile apps.** Pair them with `opencode pair --remote` and keep [`phase up`](#read-model-traffic-with-phase-up) running. The tunnel reads OpenCode's model traffic even when OpenCode's own background server serves the session.
 
-## Requests and approvals
+If `phase ai run` is refused because the tool hooks' proxy is in use, run it again with `--replace`, as above.
 
-When an Agent needs a service the Workflow has no Connection for, or a provider rejects the current credential, the Agent creates a request through the [control API](/cli/ai/control-api#requests) and shows you a link to it in the Phase Console. There you create or choose the Integration credential and approve or deny the request. The Agent waits for your decision and then continues.
+## Read model traffic with `phase up`
+
+The tool hooks start a proxy for the commands a tool runs, but the tool's own conversation with its model provider does not go through that proxy. `phase up` brings up a tunnel that reads it, for every AI tool on the machine, with no proxy settings in any program.
+
+```fish
+phase up
+```
+
+```text
+🔐 Certificate
+   ✅ Phase's certificate authority is trusted in the macOS current-user keychain.
+
+🛡️  Helper
+   ✅ The Phase helper is installed and running.
+
+🚇 Tunnel
+   Started the engine as you (pid 51327). It holds the credentials, and the helper never sees them.
+   ✅ New connections on this Mac now go through Phase, by utun5.
+   Connections that were already open stay as they are.
+   QUIC (HTTP/3) is turned off for this Mac while phase up runs; programs fall back to TCP on their own.
+   Model traffic is read for claude, codex, cursor, opencode, each for its own processes only.
+   Your local network and other VPNs, such as Tailscale, keep their own routes.
+   If the engine stops, Phase steps aside and your network works as it did before.
+
+Next steps
+   phase status   see what's going through Phase
+   phase down     stop
+```
+
+What the tunnel does:
+
+- **Connections.** Traffic to your Connections' hosts goes to the Phase Interceptor, which swaps decoys for live credentials, as the local proxy does. Only your own programs get your Connections' credentials. A site that only sits behind a Connection host's name (for example one whose address is an alias of an AWS load balancer) is recognised by the name in its TLS hello and goes on unread, without a credential.
+- **Model traffic.** The model traffic of the AI tools Phase knows is read for those tools' own processes:
+
+  | Tool | Model hosts read |
+  | --- | --- |
+  | Claude Code | `api.anthropic.com` |
+  | Codex | `chatgpt.com` (under `/backend-api/`), `api.openai.com` |
+  | OpenCode | `opencode.ai`, `openrouter.ai`, `api.anthropic.com`, `api.openai.com` |
+  | Cursor | `cursor.sh` and every name under it |
+
+- **Everything else** passes through unread. Tools that send model traffic through another proxy, such as one set in `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY`, are not read. Your local network and other VPNs keep their own routes.
+
+**The helper.** The first `phase up` installs a small helper, the one part that needs root: it owns the tunnel device and routes, and never sees a credential. It asks for your password once (macOS asks, or `sudo` on Linux). After each update of the Phase CLI, the next `phase up` in a terminal updates the helper and asks for your password again. Run `phase up` as yourself, not with `sudo`. The engine that holds the credentials runs as you.
+
+**Restart your AI tools after the CA changes.** An AI tool reads the Phase AI CA once, when it starts. When `phase ai enable` or `phase up` makes a new CA, they say so; restart the AI tools that were already running, or their requests fail a certificate check under the tunnel.
+
+`phase up` is remembered: while it is on, the tool hooks start the engine again after a reboot. `phase down` stops it and forgets it.
+
+```fish
+phase status
+phase down
+phase down --uninstall
+```
+
+`phase status` shows whether Phase is in the path, the engine, your Connections, how many flows went through, and which tools' model traffic is read. `phase down` stops the engine and steps Phase out of the path; `--uninstall` also removes the helper.
+
+With a login of your own, `phase up` needs a Workflow: pass `--workflow`, or set a default with `phase ai enable --workflow`.
+
+`phase up` runs on macOS and Linux. On Linux it uses systemd where systemd runs, and where there is no system keystore it keeps the CA's key in the engine's memory, so a new engine means a new CA: restart your AI tools after the engine restarts. It does not run on Windows.
+
+## Leak protection
+
+Leak protection is the Phase Interceptor reading what AI tools send to their model providers and replacing secret values with placeholders before they leave the machine.
+
+### What the model sees
+
+A secret value is replaced with a placeholder:
+
+| Placeholder | Stands for |
+| --- | --- |
+| `ph:secret:<id>` | A `secret` value that Phase knows |
+| `ph:sealed:<id>` | A `sealed` value that Phase knows |
+| `ph:dynamic:<lease-id>` | A dynamic secret lease |
+| `ph:url_password:<n>` | The password in a URL such as `postgres://user:password@host`, when it is 16 characters or more with a letter and a digit |
+| `ph:keyword_secret:<n>` | A high-entropy value written right after a secret-sounding name, such as `API_KEY=…` |
+| `ph:<format>:<n>` | A well-known token format, such as `ph:github_token:<n>` or `ph:aws_secret_access_key:<n>`, and Phase's own tokens. There are more than 40 pattern rules. |
+
+`<id>` is the secret's ID in Phase, or its key name when the CLI has no ID. `<n>` numbers the values one rule found, the same number for the same value. In Cursor, where a placeholder must take exactly the room of the value, it is padded with `*` or cut short.
+
+Only what the model sees changes. Files, variables, and commands run through `phase run` still have the real value. `config` values are never replaced.
+
+### Which values Phase knows
+
+- Every secret value a command hands out on this machine (`phase secrets export`, `phase run`, `phase secrets get` and `list --show` where they show values, dynamic secret leases) is registered with the Phase Interceptor first.
+- Values that `phase secrets list` and `get` read masked are registered too, without being shown. A value that holds a `${…}` reference is skipped.
+- The registered values are kept as keyed hashes, never as plaintext, with the key in your system keystore, so they are still known after the proxy restarts.
+- Pattern rules catch values Phase never registered, in the formats above.
+
+A value that Phase has never read on this machine, and that matches no pattern rule, is unknown to it: for example one copied from the Phase Console and pasted into a chat before any CLI command read it.
+
+### What happens to a value
+
+| Found in | A registered value or a Phase token | A pattern rule's value |
+| --- | --- | --- |
+| JSON or other text | Replaced | Replaced, or only reported, as the rule says |
+| The URL | The request is blocked (`secret_in_request`) | Reported |
+| A header | Reported | Reported |
+| A body that is not text | The request is blocked | Reported |
+
+Text the provider signed, such as a model's thinking block, is never changed, only reported. Leak protection events, without the matched content, appear in the Agent's log in the Phase Console.
+
+### Modes
+
+Set `PHASE_AI_LEAK_PROTECTION` in the environment where the proxy starts:
+
+- `censor` (the default): values are replaced, and blocked where they can't be.
+- `observe`: values are found and reported to the Console; nothing is changed.
+- `off`: model traffic is not read.
+
+### When an Agent login is refused secret values
+
+With an Agent login, commands that hand out secret values (`phase secrets export`, `phase run`) work only when the Phase Interceptor reads the model traffic of the tool the command runs under: under `phase ai run`, or while `phase up` is capturing. The tool hooks' proxy alone doesn't read the tool's own traffic, and neither does a proxy `phase ai exec` starts. Otherwise the command is refused, and Connections keep working:
+
+```text
+Phase is not reading this session's model traffic, so no secret values were handed out. The human can turn that on with phase up, or by starting the AI tool with phase ai run -- <tool>.
+```
+
+It is refused too when the engine of `phase up` runs but the tunnel is not capturing, when leak protection is `off`, and while Phase knows the tool's model traffic is passing it unread: the tool refuses Phase's certificate (restart it so it picks up the CA), or it sends its model traffic to a host Phase doesn't read, such as Amazon Bedrock, Google Vertex AI or Azure. On `api.anthropic.com`, anything Claude Code sends that Phase can't read also pauses hand-outs to it for a minute. `phase secrets list` and `get` keep working, masked.
+
+With your own login, nothing is refused: values are registered when a proxy runs, and the command warns on stderr when it couldn't register them.
+
+## App secrets
+
+An Agent login works with the apps and environments a member granted its Workflow, through the usual commands. Every call is checked by the Phase Console.
+
+- `phase apps list` shows the apps and environments the Workflow can use now.
+- `phase secrets list` and `get` show `secret` and `sealed` values as `[REDACTED]`; `config` values are shown.
+- `phase secrets export` and `phase run` hand out real values, for a file or a program, when the model traffic is read (see above).
+- `phase secrets create`, `update`, `delete` and `import` work where the access allows them. An Agent sets a sensitive value only with `--random`.
+- `phase shell`, dynamic secrets, personal overrides and offline mode are not available to an Agent login.
+- Only apps with server-side encryption can be used by an Agent.
+
+What each kind of call does is set per app Connection: `read`, `create`, `update` and `delete` are each `allow`, `ask` or `block`, and access can be time-limited. A refused command prints the reason and, when access can be asked for, a complete request. Inside a Phase AI session the Agent sends it to `http://phase.invalid/v1/requests`, shows you the link, and runs the command again once you approve.
+
+**With your own login,** under an AI tool with Phase AI enabled, `phase secrets list`, `get` and `export` show `secret` and `sealed` values as `[REDACTED]`; `config` values are shown. `phase run` refuses commands that print the environment (`printenv`, `env`, `export`, `set`, `declare`, `compgen`), and `phase shell` is refused.
+
+## Connections
+
+### Services
+
+The Phase Console defines which services Phase AI manages; Agents read the current list from [`/v1/capabilities`](/cli/ai/control-api#get-capabilities). Today they are AWS, PostgreSQL, GitHub, GitLab, Cloudflare, Vercel, Render, Railway and Supabase.
+
+- **AWS**: requests are signed with the decoy key and signed again by the Phase Interceptor with the live key. Presigned URLs are not supported.
+- **PostgreSQL**: clients connect to the local adapter on port `9544` over TLS (`PGSSLMODE=verify-full`) with the decoy password, and the Phase Interceptor logs in to the database as the real user. Replication connections are refused.
+- **Token services** (GitHub, GitLab, Cloudflare, Vercel, Render, Railway, Supabase): the tool calls the service as usual. The Phase Interceptor adds the live token when the request carries none, swaps the decoy from the environment, and refuses any other value.
+
+### Custom HTTP Connections and presets
+
+A member can define a Connection for any HTTP service: which hosts and paths, and where the secret goes (a header, Basic auth or a query parameter). Its service type is `http`. For some well-known services there are presets, so no definition has to be written: Anthropic, Datadog, Linear, an MCP server, OpenAI, Sentry, Slack and Stripe. The credential is sent only over HTTPS unless the Connection allows plain HTTP.
+
+### Access rules
+
+Each Connection has access rules. A call is sorted into a class by its HTTP method (`GET`, `HEAD` and `OPTIONS` are `read`, `POST` is `create`, `PUT` and `PATCH` are `update`, `DELETE` is `delete`), and rules by class, method or path set each call to:
+
+- **Allow**: the call goes through.
+- **Ask**: the call is refused with `agent_access_policy_ask` and a ready-made request. Once a member approves it, the call is allowed for a limited time.
+- **Block**: the call is refused with `agent_access_policy_blocked`. It can't be asked for; a member can change the rule in the Console.
+
+The **secret guard** is always on: calls that mint new credentials or take on another identity, such as AWS STS `AssumeRole` and `GetSessionToken`, IAM `CreateAccessKey` or ECR `GetAuthorizationToken`, are blocked on every Connection. New credentials in an AWS response are replaced with `PHASE_REDACTED_CREDENTIAL`.
+
+Access to a Connection can be **time-limited**. When it ends, calls are refused with `agent_access_expired` and a request to renew it.
+
+### Requests and approvals
+
+When an Agent needs a service the Workflow has no Connection for, a credential that works, a call the rules ask about, renewed access, or access to an app's secrets, it sends a request through the [control API](/cli/ai/control-api#requests) and shows you the link to it in the Phase Console. There you choose or enter the credential and approve or deny the request. The Agent waits up to a minute for your answer, then tells you it is waiting and carries on with other work.
 
 Agents never ask you to paste a credential into the chat or into a request.
 
-## The proxy CA
+An approval reaches the running tool: nothing has to be started again. See [When Connections change](#phase-ai-run).
 
-The proxy inspects traffic to bound hosts over TLS with certificates from a local CA. `phase ai enable` creates it in `~/.phase/ai/ca.pem` and keeps its private key in your OS keyring.
+## The Phase AI CA
 
-- The CA is valid for 90 days and renews automatically when 14 days or less remain, on the next `phase ai enable` or proxy start. After a renewal, run `phase ai enable` again to trust the new CA.
-- Processes behind the proxy trust the CA through their environment (`SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`, `AWS_CA_BUNDLE` and similar), whether or not you trust it in your OS. Trusting it in your user trust store matters for browsers, and for Go programs on macOS and Windows.
-- Trust is only ever added for your user, never system-wide, and never needs `sudo`:
+The Phase Interceptor reads TLS traffic with certificates from a local CA. `phase ai enable` creates it in `~/.phase/ai/ca.pem` and keeps its private key in your system keystore. Without a keystore, the key is kept in memory only and each proxy start makes a new CA.
+
+- The CA is valid for 90 days and is renewed on the next proxy start once 14 days or less remain. After a renewal, run `phase ai enable` again to trust the new CA, and restart the AI tools that were running.
+- Processes behind the proxy trust the CA through their environment (`SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`, `AWS_CA_BUNDLE` and similar), whether or not you trust it in your system. Under `phase up` a tool's own process has no such environment: it trusts the CA through your user trust store, or for Claude Code through the `NODE_EXTRA_CA_CERTS` that `phase ai enable` sets in its settings.
+- Trust is only ever added for your user, never system-wide:
   - **macOS**: the login keychain. macOS asks for your login password or Touch ID once.
   - **Windows**: your user Root store. Windows shows a security warning to confirm.
-  - **Linux**: your NSS database in `~/.pki/nssdb`, which needs NSS `certutil` (`libnss3-tools` on Debian and Ubuntu, `nss-tools` on Fedora, RHEL and Alpine, `nss` on Arch, `mozilla-nss-tools` on openSUSE). Without it, enable skips the step and tells you which package to install.
+  - **Linux**: your NSS database in `~/.pki/nssdb`, for Chrome and Chromium, which needs NSS `certutil` (`libnss3-tools` on Debian and Ubuntu, `nss-tools` on Fedora, RHEL and Alpine, `nss` on Arch, `mozilla-nss-tools` on openSUSE). Without it, `phase ai enable` skips the step and tells you which package to install. The system's trust store is never changed.
 
 Pass `--trust-ca` to trust the CA without a prompt, or `--trust-ca=false` to decline.
 
@@ -204,15 +387,27 @@ Pass `--trust-ca` to trust the CA without a prompt, or `--trust-ca=false` to dec
 phase ai disable
 ```
 
-`phase ai disable` stops the proxy, removes the Phase AI environment so the next shell command uses your usual credentials, and removes the hooks, plugins and `phase-cli-ai-relay` skill it installed. Customized files are left alone. It keeps the `phase-cli-app-secrets` skill, the CA, your login, and your settings in `~/.phase/ai.json`, so `phase ai enable` restores the same setup later.
+`phase ai disable` stops the proxy, stops the `phase up` tunnel if `phase ai enable` started it, removes the Phase AI environment so the next shell command uses your usual credentials, and removes the hooks, plugins and skill it installed, and the `NODE_EXTRA_CA_CERTS` it set for Claude Code. Files you changed are left alone. It removes the leak protection inventory, and keeps your login and your settings in `~/.phase/ai.json`, so `phase ai enable` restores the same setup later.
 
-Run it yourself; AI agents are not allowed to.
+Run it yourself; AI tools are not allowed to.
 
 ## Security
 
-- **Live credentials stay in the proxy.** Agent processes only see decoys. The proxy checks each request against the Workflow's Connections before swapping the decoy for the live credential.
-- **No new credentials.** Calls that would mint new credentials, such as `sts:GetSessionToken` or `iam:CreateAccessKey`, are refused.
-- **Every request is recorded.** The proxy reports an event to the Console for each request to a bound host, and returns its ID in the `X-Phase-Event-Id` response header so you can find it.
-- **Your login stays in the CLI.** The Agent never sees your Phase token or the proxy's Console session. The proxy URL's password only works with the running proxy.
-- **Setup stays with you.** AI agents can't run `phase ai enable` or `phase ai disable`.
-- **Application secrets are guarded.** When the CLI detects an AI agent, `phase secrets` commands redact secret values according to your `--mask` choice (sealed values are always hidden), `phase run` refuses commands that dump the environment, and `phase shell` is refused.
+- **Live credentials stay in the Phase Interceptor.** AI tools only see decoys. Each call is checked against the Connection's hosts and access rules before the decoy is swapped for the live credential.
+- **No new credentials.** The secret guard blocks calls that mint credentials or take on another identity.
+- **Calls are recorded.** The first call of each kind (the same Connection, host, method and result) is recorded in the Agent's log in the Console, and the same kind again within 10 minutes is counted. Every response from a Connection's host carries an `X-Phase-Event-Id` header with the ID of its recorded event, so you can find it.
+- **Secret values are replaced** before they reach a model, where the Phase Interceptor reads the tool's model traffic. An Agent login is refused secret values where it doesn't.
+- **Your login stays in the CLI.** AI tools never see your Phase token. The proxy URL's password only works with the running proxy.
+- **Setup stays with you.** AI tools can't run `phase ai enable`, `phase ai disable` or `phase ai run --replace`.
+
+<Note>
+The masking and the refusals are done by the CLI. An Agent token can still call the Phase API directly, and it can be read by programs that run as you. Treat an Agent token like any other credential.
+</Note>
+
+## Known limits
+
+- **Cursor desktop app.** The Phase Interceptor may not guarantee egress filtering with the Cursor desktop app at the moment. See [Cursor](/integrations/agents/cursor).
+- **No tunnel on Windows.** `phase up` runs on macOS and Linux. On Windows, start the tool with `phase ai run` for its model traffic to be read.
+- **Linux tunnel.** `phase up` on Linux has been tested in containers only, not yet on a Linux machine.
+- **Unknown values.** A value Phase has never read on this machine is unknown to it, unless a pattern rule matches it.
+- **Split or changed values.** A value written in pieces, reversed or otherwise changed is not recognised. Leak protection guards against accidents, not against a process that sets out to get a value past it.
