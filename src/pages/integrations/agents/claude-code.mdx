@@ -3,17 +3,18 @@ import { DocActions } from '@/components/DocActions'
 
 export const metadata = {
   title: 'Claude Code',
-  description: 'Use Phase with Claude Code: workflow-scoped Connections to AWS and PostgreSQL, and application secrets management.',
+  description: 'Use Phase with Claude Code: Connections to third-party services with live credentials kept out of reach, app secrets, and leak protection.',
 }
 
 <Tag variant="small">INTEGRATE</Tag>
 
 # Claude Code
 
-Use Phase from [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in two ways. {{ className: 'lead' }}
+Use Phase from [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in three ways. {{ className: 'lead' }}
 
-- **Connections**: Claude Code uses services such as AWS and PostgreSQL through your Agent Workflow's Connections, approved in the Phase Console. It only ever sees decoy credentials; the Phase AI proxy swaps in the live ones. See [Phase AI](/cli/ai).
-- **Application secrets**: Claude Code can list, create, rotate and delete secrets in your Phase apps without reading their values.
+- **Connections**: Claude Code uses services such as AWS, GitHub and PostgreSQL through your Agent Workflow's Connections, approved in the Phase Console. It only ever sees decoy credentials; the Phase Interceptor swaps in the live ones. See [Phase AI](/cli/ai).
+- **App secrets**: with an Agent login, Claude Code works with the Phase apps and environments a member granted it.
+- **Leak protection**: secret values Phase hands out are replaced with placeholders before they reach Anthropic, when Phase reads Claude Code's model traffic.
 
 <DocActions />
 
@@ -21,19 +22,19 @@ Use Phase from [Claude Code](https://docs.anthropic.com/en/docs/claude-code) in 
 
 - The [Phase CLI](/cli/install), installed and up to date.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installed.
-- For Connections: an Agent and a Workflow in the Phase Console.
+- An Agent and a Workflow in the Phase Console.
 
 ## Setup
 
 ### 1. Log in
 
-For Connections, log in with an Agent token for the Agent's Workflow, created in the Phase Console:
+Log in with an Agent token for the Agent, created in the Phase Console:
 
 ```fish
 phase auth --mode token
 ```
 
-For application secrets, log in as yourself with `phase auth`: Agent tokens can't access application secrets. To use Connections with your own login, set the Workflow in the next step with `--workflow <workflowId>`.
+To use Connections with your own login instead, set the Workflow in the next step with `--workflow <workflowId>`.
 
 ### 2. Enable Phase for Claude Code
 
@@ -45,22 +46,21 @@ phase ai enable --harness claude-code
 
 It installs:
 
-- The `phase-cli-ai-relay` and `phase-cli-app-secrets` skills in `~/.claude/skills/`.
+- The `phase-cli` skill in `~/.claude/skills/phase-cli/`.
 - The `phase-ai-bootstrap` hook plugin in `~/.claude/skills/phase-ai-bootstrap/`, which starts the proxy and loads the Phase AI environment into Claude Code's shell.
+- `NODE_EXTRA_CA_CERTS` in Claude Code's settings, so that Claude Code's own process trusts the Phase AI CA under `phase up`. A value you set yourself is left alone.
 
-It also creates the Phase AI CA and offers to trust it for your user (see [The proxy CA](/cli/ai#the-proxy-ca)), and asks whether Claude Code may read secret values.
+It also creates the Phase AI CA and offers to trust it for your user (see [The Phase AI CA](/cli/ai#the-phase-ai-ca)), and on macOS and Linux offers to read this machine's model traffic with `phase up`.
 
-### 3. Restart Claude Code
+### 3. Start Claude Code
 
-Fully quit and restart Claude Code (or Claude Desktop), start a new chat, then repeat your original prompt.
+Open Claude Code (desktop or CLI) and start a new session. Restart Claude Code only if it does not pick up Phase.
 
 ---
 
 ## Using Connections
 
-Every shell command Claude Code runs uses the Workflow's Connections while the Phase AI proxy runs. The hook starts the proxy when Claude Code needs it, and Claude Code's shell loads the Phase AI environment before each command, so provider CLIs and HTTP clients work with no wrapper. If the proxy isn't running, commands use your usual credentials.
-
-Each session and prompt carries a `Phase AI:` status line, so Claude knows which Connections are ready. You can also launch Claude Code behind the proxy with `phase ai run -- claude`.
+Every shell command Claude Code runs uses the Workflow's Connections while the Phase AI proxy runs. The hook starts the proxy when Claude Code needs it, and Claude Code's shell loads the Phase AI environment before each command, so provider CLIs and HTTP clients work with no wrapper. If the proxy isn't running, commands use your usual credentials. Each session and prompt carries a `Phase AI:` status line, so Claude Code knows which Connections are ready.
 
 ```
 You: what can Phase manage here?
@@ -68,70 +68,72 @@ You: list the S3 buckets in our dev AWS account
 You: count yesterday's orders in the analytics database
 ```
 
-When the Workflow has no Connection for what you asked, Claude Code creates a request and shows you a link to it in the Phase Console. Create or choose the credential there and approve the request; Claude Code waits and then carries on. See [Requests and approvals](/cli/ai#requests-and-approvals).
+When the Workflow has no Connection for what you asked, or a call needs a member's approval, Claude Code sends a request and shows you a link to it in the Phase Console. Approve it there; Claude Code carries on. See [Requests and approvals](/cli/ai#requests-and-approvals).
+
+When a member approves, changes or removes a Connection, Claude Code keeps running. The next shell command picks up the change by itself.
 
 ---
 
-## Managing application secrets
+## Reading Claude Code's model traffic
 
-The `phase-cli-app-secrets` skill lets Claude Code work with your Phase apps and environments without seeing sensitive values:
+Claude Code talks to `api.anthropic.com`. Phase reads that traffic, and replaces secret values in it, in either of two ways:
 
-- List apps, environments and secret keys.
-- Create or rotate secrets with random values (`--random`), so the value never appears in the conversation.
-- Create and update non-sensitive `config` values.
-- Delete secrets, after confirming the app, environment and path.
+- **`phase up`** reads the model traffic of every Claude Code process on the machine, the desktop app included. `phase ai enable` offers to turn it on. See [Read model traffic with `phase up`](/cli/ai#read-model-traffic-with-phase-up).
+- **`phase ai run -- claude`** starts Claude Code behind the proxy, which reads its model traffic. This works on Windows too.
+
+The hook's proxy alone does not read Claude Code's own model traffic. Without one of the two, the status line says so, and secret values are not handed out to an Agent login. See [Leak protection](/cli/ai#leak-protection).
+
+---
+
+## Managing app secrets
+
+With an Agent login, Claude Code uses `phase secrets`, `phase run`, `phase apps list` and `phase init` for the apps and environments a member granted the Workflow:
+
+- `phase secrets list` and `get` show `secret` and `sealed` values as `[REDACTED]`; `config` values are shown.
+- `phase secrets export` and `phase run` hand out real values, for a file or a program, when Phase reads Claude Code's model traffic (`phase up`, or `phase ai run -- claude`). Otherwise they are refused.
+- Creating, updating and deleting secrets works where the access allows it. Claude Code sets a sensitive value only with `--random`, so it never appears in the conversation.
+- When access is missing or a call needs approval, the command prints a request; Claude Code sends it and shows you the link.
 
 ```
 You: list the secret keys in staging for the backend app
 You: create STRIPE_WEBHOOK_SECRET as a sealed secret with a random value
-You: rotate API_TOKEN in development
-You: set LOG_LEVEL to debug in development
+You: write the development secrets to .env
 ```
 
-Claude Code doesn't read secret values (`phase secrets get`, `phase secrets list --show`, `phase secrets export`), import `.env` files, or run `phase run` or `phase shell`. Run those yourself in a terminal. When a sensitive value has to be entered by hand, Claude Code asks you to enter it in the Phase Console or your terminal rather than in the chat.
-
-### Secret visibility
-
-| Type | Visible to Claude Code | Description |
-| ---- | ------------------ | ----------- |
-| `config` | **Always** | Non-sensitive configuration, such as ports, hosts and flags |
-| `secret` | Your choice in `phase ai enable` (`--mask` or `--no-mask`) | Standard encrypted secrets |
-| `sealed` | **Never** | Write-only secrets, such as API keys, tokens and passwords |
-
-<Warning>
-Sealed secret values are **never** shown to AI agents, whatever you choose. Claude Code creates and rotates them with `--random`, so the value never appears in the conversation.
-</Warning>
+`phase shell` and dynamic secrets are not available to an Agent login. With your own login, `secret` and `sealed` values are shown as `[REDACTED]` to Claude Code, and `phase run` refuses commands that print the environment.
 
 ---
 
-## Security guardrails
+## Remote Control
 
-| Guardrail | Enforcement |
-| --------- | ----------- |
-| Live provider credentials | **Stay in the Phase AI proxy**; Claude Code only sees decoys |
-| Calls that mint new credentials (for example `sts:GetSessionToken`) | **Blocked by the proxy** |
-| `phase ai enable` / `phase ai disable` | **Blocked**; run them yourself |
-| `printenv`, `env`, `export`, `set`, `declare`, `compgen` inside `phase run` | **Blocked by the CLI** |
-| `phase shell` | **Blocked** for AI agents |
-| Sealed secret values in output | **Always redacted** |
-| Secret values in `phase secrets` output | **Redacted** according to your visibility choice |
+To drive Claude Code from claude.ai or the Claude apps, start Remote Control behind the proxy:
+
+```fish
+phase ai run -- claude remote-control
+```
+
+The sessions it starts inherit the proxy, so their Connections work and their model traffic is read. If the hook's proxy is in use by other Claude Code sessions, `phase ai run` says so; add `--replace` to stop it and run here.
 
 ---
 
 ## Managing the integration
 
 ```fish
-# Check setup, the proxy and the Workflow's Connections
+# Check setup, the proxy, the Workflow's Connections and leak protection
 phase ai status
 
-# Refresh the skills and hook after a CLI upgrade
+# Check the tunnel
+phase status
+
+# Refresh the skill and hook after a CLI upgrade
 phase ai enable --harness claude-code
 
 # Remove the integration
 phase ai disable
 
-# Print the Phase AI skill
+# Print the Phase skill, or one of the guides
 phase ai skill
+phase ai guide
 ```
 
 ---
@@ -140,17 +142,25 @@ phase ai skill
 
 ### Claude Code doesn't know about Phase
 
-Check that the skills are installed:
+Check that the skill is installed:
 
 ```fish
-ls ~/.claude/skills/phase-cli-ai-relay/SKILL.md ~/.claude/skills/phase-cli-app-secrets/SKILL.md
+ls ~/.claude/skills/phase-cli/SKILL.md
 ```
 
-If they're missing, run `phase ai enable --harness claude-code` and restart Claude Code.
+If it's missing, run `phase ai enable --harness claude-code` and restart Claude Code.
 
 ### Phase-managed commands fail
 
 Run `phase ai status` and check the `Proxy` and `Connections` lines. A Connection must be `ready`. When Claude Code reports a Phase error, it quotes the `X-Phase-Event-Id` from the response, which you can look up in the Phase Console.
+
+### Secret values are refused
+
+`Phase is not reading this session's model traffic, so no secret values were handed out` means nothing reads Claude Code's model traffic. Run `phase up`, or start Claude Code with `phase ai run -- claude`. Connections keep working meanwhile.
+
+### Certificate errors
+
+Claude Code reads the Phase AI CA once, when it starts. If `phase ai enable` or `phase up` says the CA was renewed, restart Claude Code.
 
 ### Authentication errors
 
