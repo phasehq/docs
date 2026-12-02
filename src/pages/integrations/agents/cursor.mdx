@@ -16,7 +16,7 @@ Use Phase from Grok Build (formerly Cursor) for Connections: Phase-managed crede
 - **App secrets**: with an Agent login, Grok Build can list and change the Phase apps and environments a member granted it, without seeing secret values.
 
 <Warning>
-Egress leak protection is not supported in Grok Build. Grok Build sends conversation content to its service in a compressed form that this version of Phase does not read, so the Phase Interceptor does not read or censor its model traffic. Under an Agent login, commands that hand out secret values (`phase run`, `phase shell`, `phase secrets get`, `phase secrets export`, `phase secrets list --show`) are refused in Grok Build. Use Connections there, or use [Claude Code](/integrations/agents/claude-code), [Codex](/integrations/agents/codex) or [OpenCode](/integrations/agents/opencode) for work that needs secret values.
+Egress leak protection is not supported in Grok Build. Grok Build sends conversation content to its service in a compressed form that this version of Phase does not read, so the Phase Interceptor does not read or censor its model traffic. Under an Agent login, commands that hand out secret values (`phase run`, `phase secrets export`, and `phase secrets get` and `list --show` where they show values) are refused in Grok Build. Use Connections there, or use [Claude Code](/integrations/agents/claude-code), [Codex](/integrations/agents/codex) or [OpenCode](/integrations/agents/opencode) for work that needs secret values.
 </Warning>
 
 <DocActions />
@@ -86,7 +86,7 @@ When a member approves, changes or removes a Connection, Grok Build keeps runnin
 With an Agent login, Grok Build uses `phase secrets`, `phase apps list` and `phase init` for the apps and environments a member granted the Workflow:
 
 - `phase secrets list` shows `secret` and `sealed` values as `[REDACTED]`; `config` values are shown.
-- Commands that hand out secret values (`phase run`, `phase shell`, `phase secrets get`, `phase secrets export`, `phase secrets list --show`) are refused, because Phase does not read Grok Build's model traffic. See the warning at the top of this page.
+- Commands that hand out secret values (`phase run`, `phase secrets export`, and `phase secrets get` and `list --show` where they show values) are refused, because Phase does not read Grok Build's model traffic. See the warning at the top of this page.
 - Creating, updating and deleting secrets works where the access allows it. Grok Build sets a sensitive value only with `--random`, so it never appears in the conversation.
 - When access is missing or a call needs approval, the command prints a request; Grok Build sends it and shows you the link.
 
