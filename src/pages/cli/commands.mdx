@@ -1113,7 +1113,7 @@ Usage:
 
 Options:
 
-- `--harness`: `claude-code`, `cursor`, `codex`, `opencode` or `copilot`. Run it again with another tool to add one; the tools you set up before stay set up.
+- `--harness`: `claude-code`, `cursor` (Grok Build, formerly Cursor), `codex`, `opencode` or `copilot`. Run it again with another tool to add one; the tools you set up before stay set up.
 - `--workflow`: the default Agent Workflow when you are logged in as yourself. Not needed with an Agent token login.
 - `--trust-ca`: trust the Phase AI CA for your user without a prompt. `--trust-ca=false` declines.
 - `--tunnel`: read this machine's model traffic with the Phase tunnel, as `phase up` does, without a prompt. `--tunnel=false` declines. macOS and Linux only.
@@ -1189,7 +1189,7 @@ Print the Phase AI skill (`phase-cli`) to stdout.
 With an **Agent token login**:
 
 1. `secrets list` and `secrets get` show `secret` and `sealed` values as `[REDACTED]`; `config` values are shown.
-2. `secrets export` and `run` hand out real values only where Phase reads the model traffic of the AI tool the command runs under (`phase up`, or a tool started with `phase ai run`). Otherwise they are refused. See [Leak protection](/cli/ai#leak-protection).
+2. `secrets export` and `run` hand out real values only where Phase reads the model traffic of the AI tool the command runs under (`phase up`, or a tool started with `phase ai run`). Otherwise they are refused. They are always refused in Grok Build (formerly Cursor), whose model traffic Phase does not read. See [Leak protection](/cli/ai#leak-protection).
 3. `phase shell`, dynamic secrets, personal overrides and offline mode are not available.
 
 With **your own login**, when the CLI detects it is being run by an AI tool and Phase AI is enabled:
@@ -1202,7 +1202,7 @@ For every login, AI tools can't run `phase ai enable`, `phase ai disable` or `ph
 
 **AI tool detection** works via environment variables set by supported tools:
 - Claude Code: `CLAUDECODE=1`
-- Cursor: `CURSOR_AGENT=1`
+- Grok Build (formerly Cursor): `CURSOR_AGENT=1`
 - OpenAI Codex: `CODEX=1`
 - OpenCode: `OPENCODE=1`
 - Cross-tool convention: `AGENT=<name>` (Codex, Goose, Amp, etc.)

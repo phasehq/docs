@@ -2,30 +2,29 @@ import { Tag } from '@/components/Tag'
 import { DocActions } from '@/components/DocActions'
 
 export const metadata = {
-  title: 'Cursor',
-  description: 'Use Phase with Cursor: Connections to third-party services with live credentials kept out of reach, app secrets, and leak protection.',
+  title: 'Grok Build',
+  description: 'Use Phase with Grok Build (formerly Cursor): Connections to third-party services with live credentials kept out of reach. Egress leak protection is not supported.',
 }
-
-<Warning>
-With the Cursor desktop app, the Phase Interceptor may not guarantee egress filtering at the moment, because of the way the desktop app sends conversations. The Cursor CLI (`cursor-agent`) works as documented, including when you drive it from the Cursor desktop app.
-</Warning>
 
 <Tag variant="small">INTEGRATE</Tag>
 
-# Cursor
+# Grok Build
 
-Use Phase from [Cursor](https://cursor.com) in three ways. {{ className: 'lead' }}
+Use Phase from Grok Build (formerly Cursor) for Connections: Phase-managed credentials for the commands the tool runs. On a current install, `grok` and `cursor-agent` start the same program, and the Grok Build desktop app is the former Cursor editor. {{ className: 'lead' }}
 
-- **Connections**: Cursor uses services such as AWS, GitHub and PostgreSQL through your Agent Workflow's Connections, approved in the Phase Console. It only ever sees decoy credentials; the Phase Interceptor swaps in the live ones. See [Phase AI](/cli/ai).
-- **App secrets**: with an Agent login, Cursor works with the Phase apps and environments a member granted it.
-- **Leak protection**: secret values Phase hands out are replaced with placeholders before they reach Cursor's service, when Phase reads the Cursor CLI's model traffic.
+- **Connections**: Grok Build uses services such as AWS, GitHub and PostgreSQL through your Agent Workflow's Connections, approved in the Phase Console. It only ever sees decoy credentials; the Phase Interceptor swaps in the live ones. See [Phase AI](/cli/ai).
+- **App secrets**: with an Agent login, Grok Build can list and change the Phase apps and environments a member granted it, without seeing secret values.
+
+<Warning>
+Egress leak protection is not supported in Grok Build. Grok Build sends conversation content to its service in a compressed form that this version of Phase does not read, so the Phase Interceptor does not read or censor its model traffic. Under an Agent login, commands that hand out secret values (`phase run`, `phase shell`, `phase secrets get`, `phase secrets export`, `phase secrets list --show`) are refused in Grok Build. Use Connections there, or use [Claude Code](/integrations/agents/claude-code), [Codex](/integrations/agents/codex) or [OpenCode](/integrations/agents/opencode) for work that needs secret values.
+</Warning>
 
 <DocActions />
 
 ## Prerequisites
 
 - The [Phase CLI](/cli/install), installed and up to date.
-- [Cursor](https://cursor.com) installed.
+- Grok Build installed: the CLI (`grok` or `cursor-agent`), the desktop app, or both.
 - An Agent and a Workflow in the Phase Console.
 
 ## Setup
@@ -40,9 +39,9 @@ phase auth --mode token
 
 To use Connections with your own login instead, set the Workflow in the next step with `--workflow <workflowId>`.
 
-### 2. Enable Phase for Cursor
+### 2. Enable Phase for Grok Build
 
-Run this yourself, in your own terminal. Cursor isn't allowed to run it.
+Run this yourself, in your own terminal. Grok Build isn't allowed to run it. The harness ID is still `cursor`.
 
 ```fish
 phase ai enable --harness cursor
@@ -51,79 +50,60 @@ phase ai enable --harness cursor
 It installs:
 
 - The `phase-cli` skill in `~/.cursor/skills/phase-cli/`.
-- The `phase-ai-bootstrap` plugin in `~/.cursor/plugins/local/phase-ai-bootstrap/`, which starts the proxy when Cursor first calls Phase.
+- The `phase-ai-bootstrap` plugin in `~/.cursor/plugins/local/phase-ai-bootstrap/`, which starts the proxy when Grok Build first calls Phase.
 
-It also creates the Phase AI CA and offers to trust it for your user (see [The Phase AI CA](/cli/ai#the-phase-ai-ca)), and on macOS and Linux offers to read this machine's model traffic with `phase up`.
+It also creates the Phase AI CA and offers to trust it for your user (see [The Phase AI CA](/cli/ai#the-phase-ai-ca)).
 
-### 3. Start Cursor
+### 3. Start Grok Build
 
-Open a new Agent chat in Cursor. Reload the Cursor window only if it does not pick up Phase.
+Open a new Agent chat in Grok Build. Reload the window only if it does not pick up Phase.
 
 ---
 
 ## Using Connections
 
-Ordinary commands keep your usual credentials. When you ask Cursor to use Phase, it runs the command with `phase ai exec`, adding `--connection <connectionId>` when a service has several Connections:
+Ordinary commands keep your usual credentials. When you ask Grok Build to use Phase, it runs the command with `phase ai exec`, adding `--connection <connectionId>` when a service has several Connections:
 
 ```fish
 phase ai exec -- aws s3 ls
 ```
 
-The plugin starts the Phase AI proxy the first time Cursor calls Phase, and `phase ai exec` reuses it.
+The plugin starts the Phase AI proxy the first time Grok Build calls Phase, and `phase ai exec` reuses it. You can also start the CLI behind the proxy with `phase ai run -- grok` or `phase ai run -- cursor-agent`; its commands then use the Workflow's Connections. Grok Build has no per-command hook, so after a Connection changes, its commands pick up the change through `phase ai exec -- <command>`.
 
 ```
 You: use Phase to list the S3 buckets in our dev AWS account
 You: use Phase to count yesterday's orders in the analytics database
 ```
 
-When the Workflow has no Connection for what you asked, or a call needs a member's approval, Cursor sends a request and shows you a link to it in the Phase Console. Approve it there; Cursor carries on. See [Requests and approvals](/cli/ai#requests-and-approvals).
+When the Workflow has no Connection for what you asked, or a call needs a member's approval, Grok Build sends a request and shows you a link to it in the Phase Console. Approve it there; Grok Build carries on. See [Requests and approvals](/cli/ai#requests-and-approvals).
 
-When a member approves, changes or removes a Connection, Cursor keeps running. `phase ai exec` always uses the Workflow's current Connections, so the next Phase command picks up the change.
-
----
-
-## Reading Cursor's model traffic
-
-Cursor talks to `cursor.sh` and the names under it, over HTTP/2 and in protobuf. Phase reads the Cursor CLI's model traffic, and replaces secret values in it, in either of two ways:
-
-- **`phase up`** reads the model traffic of Cursor's processes on the machine. See [Read model traffic with `phase up`](/cli/ai#read-model-traffic-with-phase-up).
-- **`phase ai run -- cursor-agent`** starts the Cursor CLI behind the proxy, which reads its model traffic. This works on Windows too. The Cursor CLI has no per-command hook, so after a Connection changes, its commands pick up the change through `phase ai exec -- <command>`.
-
-Cursor's messages can't change length, so in Cursor a placeholder takes exactly the room of the value it replaced: it is padded with `*`, as in `ph:secret:<id>*****`, or cut short when the value is shorter.
-
-In the Cursor desktop app some processes refuse Phase's certificate. After two refusals, that host is passed through unread for a while: the Console shows a `bypass` event, and `phase ai status` lists the host as not inspected. See the warning at the top of this page.
-
-The plugin's proxy alone does not read Cursor's own model traffic. Without one of the two, secret values are not handed out to an Agent login. See [Leak protection](/cli/ai#leak-protection).
+When a member approves, changes or removes a Connection, Grok Build keeps running. `phase ai exec` always uses the Workflow's current Connections, so the next Phase command picks up the change.
 
 ---
 
 ## Managing app secrets
 
-With an Agent login, Cursor uses `phase secrets`, `phase run`, `phase apps list` and `phase init` for the apps and environments a member granted the Workflow:
+With an Agent login, Grok Build uses `phase secrets`, `phase apps list` and `phase init` for the apps and environments a member granted the Workflow:
 
-- `phase secrets list` and `get` show `secret` and `sealed` values as `[REDACTED]`; `config` values are shown.
-- `phase secrets export` and `phase run` hand out real values, for a file or a program, when Phase reads Cursor's model traffic (`phase up`, or `phase ai run -- cursor-agent`). Otherwise they are refused.
-- Creating, updating and deleting secrets works where the access allows it. Cursor sets a sensitive value only with `--random`, so it never appears in the conversation.
-- When access is missing or a call needs approval, the command prints a request; Cursor sends it and shows you the link.
+- `phase secrets list` shows `secret` and `sealed` values as `[REDACTED]`; `config` values are shown.
+- Commands that hand out secret values (`phase run`, `phase shell`, `phase secrets get`, `phase secrets export`, `phase secrets list --show`) are refused, because Phase does not read Grok Build's model traffic. See the warning at the top of this page.
+- Creating, updating and deleting secrets works where the access allows it. Grok Build sets a sensitive value only with `--random`, so it never appears in the conversation.
+- When access is missing or a call needs approval, the command prints a request; Grok Build sends it and shows you the link.
 
 ```
 You: list the secret keys in staging for the backend app
 You: create STRIPE_WEBHOOK_SECRET as a sealed secret with a random value
-You: write the development secrets to .env
 ```
 
-`phase shell` and dynamic secrets are not available to an Agent login. With your own login, `secret` and `sealed` values are shown as `[REDACTED]` to Cursor, and `phase run` refuses commands that print the environment.
+With your own login, `secret` and `sealed` values are shown as `[REDACTED]` to Grok Build, and `phase run` refuses commands that print the environment.
 
 ---
 
 ## Managing the integration
 
 ```fish
-# Check setup, the proxy, the Workflow's Connections and leak protection
+# Check setup, the proxy and the Workflow's Connections
 phase ai status
-
-# Check the tunnel
-phase status
 
 # Refresh the skill and plugin after a CLI upgrade
 phase ai enable --harness cursor
@@ -140,7 +120,7 @@ phase ai guide
 
 ## Troubleshooting
 
-### Cursor doesn't know about Phase
+### Grok Build doesn't know about Phase
 
 Check that the skill is installed:
 
@@ -148,19 +128,19 @@ Check that the skill is installed:
 ls ~/.cursor/skills/phase-cli/SKILL.md
 ```
 
-If it's missing, run `phase ai enable --harness cursor` and reload the Cursor window.
+If it's missing, run `phase ai enable --harness cursor` and reload the Grok Build window.
 
 ### Phase-managed commands fail
 
-Run `phase ai status` and check the `Proxy` and `Connections` lines. A Connection must be `ready`. When Cursor reports a Phase error, it quotes the `X-Phase-Event-Id` from the response, which you can look up in the Phase Console.
+Run `phase ai status` and check the `Proxy` and `Connections` lines. A Connection must be `ready`. When Grok Build reports a Phase error, it quotes the `X-Phase-Event-Id` from the response, which you can look up in the Phase Console.
 
 ### Secret values are refused
 
-`Phase is not reading this session's model traffic, so no secret values were handed out` means nothing reads Cursor's model traffic. Run `phase up`, or start the Cursor CLI with `phase ai run -- cursor-agent`. Connections keep working meanwhile.
+This is expected. Phase does not read Grok Build's model traffic, so an Agent login is not handed secret values there. Connections keep working. For work that needs secret values, use Claude Code, Codex or OpenCode.
 
 ### Certificate errors
 
-Cursor reads the Phase AI CA once, when it starts. If `phase ai enable` or `phase up` says the CA was renewed, restart Cursor.
+Grok Build reads the Phase AI CA once, when it starts. If `phase ai enable` says the CA was renewed, restart Grok Build.
 
 ### Authentication errors
 

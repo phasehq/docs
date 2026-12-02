@@ -310,7 +310,7 @@ export const navigation = [
         href: '/integrations/agents/claude-code',
       },
       {
-        title: 'Cursor',
+        title: 'Grok Build',
         href: '/integrations/agents/cursor',
       },
       {

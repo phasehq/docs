@@ -11,7 +11,7 @@ export const metadata = {
 
 # Phase AI
 
-Phase AI gives AI coding tools, such as Claude Code, Codex, Cursor and OpenCode, their own identity in Phase: an **Agent**. An Agent uses third-party services through **Connections** that a member approves in the Phase Console, reads the app secrets a member grants it, and never sees a live credential. Secret values that Phase hands out are replaced with placeholders before they reach a model. {{ className: 'lead' }}
+Phase AI gives AI coding tools, such as Claude Code, Codex, OpenCode and Grok Build (formerly Cursor), their own identity in Phase: an **Agent**. An Agent uses third-party services through **Connections** that a member approves in the Phase Console, reads the app secrets a member grants it, and never sees a live credential. Secret values that Phase hands out are replaced with placeholders before they reach a model, in the tools whose model traffic Phase reads. {{ className: 'lead' }}
 
 <DocActions />
 
@@ -27,7 +27,16 @@ Phase AI gives AI coding tools, such as Claude Code, Codex, Cursor and OpenCode,
 
 - The [Phase CLI](/cli/install), installed and up to date.
 - An Agent and a Workflow in the Phase Console. The Workflow needs no Connections to start: the Agent asks for what it needs.
-- A supported AI tool: [Claude Code](/integrations/agents/claude-code), [Codex](/integrations/agents/codex), [Cursor](/integrations/agents/cursor), [OpenCode](/integrations/agents/opencode) or [VS Code Copilot](/integrations/agents/vscode-copilot). Any other tool can run through [`phase ai run`](#run-a-tool-or-a-command).
+- A supported AI tool: [Claude Code](/integrations/agents/claude-code), [Codex](/integrations/agents/codex), [OpenCode](/integrations/agents/opencode), [Grok Build](/integrations/agents/cursor) or [VS Code Copilot](/integrations/agents/vscode-copilot). Any other tool can run through [`phase ai run`](#run-a-tool-or-a-command).
+
+| Tool | Connections | Egress leak protection |
+| --- | --- | --- |
+| Claude Code | Yes | Yes |
+| Codex | Yes | Yes |
+| OpenCode | Yes | Yes |
+| Grok Build (formerly Cursor) | Yes | No |
+
+In Grok Build, Phase does not read model traffic, so under an Agent login commands that hand out secret values are refused there. See [Grok Build](/integrations/agents/cursor).
 
 ## Set up
 
@@ -59,7 +68,7 @@ Run this yourself, in your own terminal. AI tools are not allowed to run it.
 phase ai enable --harness claude-code
 ```
 
-Use `claude-code`, `codex`, `cursor`, `opencode` or `copilot`. Without `--harness`, the command asks which tool to set up. Run it again with another `--harness` to add one; the tools you set up before stay set up.
+Use `claude-code`, `codex`, `cursor` (for Grok Build), `opencode` or `copilot`. Without `--harness`, the command asks which tool to set up. Run it again with another `--harness` to add one; the tools you set up before stay set up.
 
 `phase ai enable`:
 
@@ -84,7 +93,7 @@ After you update the Phase CLI, run `phase ai enable` again to refresh the skill
 | Claude Code | The skill in `~/.claude/skills/phase-cli/` and the `phase-ai-bootstrap` hook plugin | Automatic. Every shell command uses the Workflow's Connections while the proxy runs. |
 | OpenCode | The skill in `~/.config/opencode/skills/phase-cli/` and the plugin `~/.config/opencode/plugins/phase-ai-bootstrap.js` | Automatic, as for Claude Code. |
 | Codex | The skill in `~/.agents/skills/phase-cli/` and the `phase-ai-bootstrap` plugin from a local marketplace (needs the Codex CLI on `PATH`) | Explicit. Ordinary commands keep their usual credentials; the tool runs Phase-managed commands with `phase ai exec`. |
-| Cursor | The skill in `~/.cursor/skills/phase-cli/` and the plugin `~/.cursor/plugins/local/phase-ai-bootstrap/` | Explicit, as for Codex. |
+| Grok Build | The skill in `~/.cursor/skills/phase-cli/` and the plugin `~/.cursor/plugins/local/phase-ai-bootstrap/` | Explicit, as for Codex. |
 | VS Code Copilot | The skill in `~/.copilot/skills/phase-cli/` only | Explicit, with `phase ai exec`. |
 
 In Claude Code and OpenCode, the tool's shell loads the Phase AI environment before each command, so provider CLIs and HTTP clients use the Workflow's Connections without a wrapper. Each session and prompt carries a `Phase AI:` status line. If the proxy isn't running, commands run with your usual credentials.
@@ -146,9 +155,9 @@ Start an AI tool with everything it runs behind the proxy:
 phase ai run -- claude
 ```
 
-`run` recognises `claude`, `codex`, `cursor-agent`, `opencode`, `goose` and `amp`. For another launcher, pass a label with `--harness`. For one-off commands use `exec` instead.
+`run` recognises `claude`, `codex`, `grok`, `cursor-agent`, `opencode`, `goose` and `amp`. For another launcher, pass a label with `--harness`. For one-off commands use `exec` instead.
 
-A tool started with `phase ai run` has its model traffic read by the proxy, so with an Agent login it can be handed secret values without `phase up`. See [Leak protection](#leak-protection).
+A tool started with `phase ai run` has its model traffic read by the proxy, so with an Agent login it can be handed secret values without `phase up`. Grok Build is the exception: its model traffic is not read. See [Leak protection](#leak-protection).
 
 **When Connections change.** A tool started with `phase ai run` keeps running when a member approves, changes or removes one of its Connections, or when access expires. The proxy starts again under it, on the same address, with the same password and CA, and still accepts the decoys it handed out before. The tool itself keeps the environment it was started with, so later commands pick up the change this way:
 
@@ -217,7 +226,7 @@ phase up
    ✅ New connections on this Mac now go through Phase, by utun5.
    Connections that were already open stay as they are.
    QUIC (HTTP/3) is turned off for this Mac while phase up runs; programs fall back to TCP on their own.
-   Model traffic is read for claude, codex, cursor, opencode, each for its own processes only.
+   Model traffic is read for claude, codex, opencode, each for its own processes only.
    Your local network and other VPNs, such as Tailscale, keep their own routes.
    If the engine stops, Phase steps aside and your network works as it did before.
 
@@ -236,7 +245,8 @@ What the tunnel does:
   | Claude Code | `api.anthropic.com` |
   | Codex | `chatgpt.com` (under `/backend-api/`), `api.openai.com` |
   | OpenCode | `opencode.ai`, `openrouter.ai`, `api.anthropic.com`, `api.openai.com` |
-  | Cursor | `cursor.sh` and every name under it |
+
+  Grok Build's model traffic is not read.
 
 - **Everything else** passes through unread. Tools that send model traffic through another proxy, such as one set in `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY`, are not read. Your local network and other VPNs keep their own routes.
 
@@ -275,7 +285,7 @@ A secret value is replaced with a placeholder:
 | `ph:keyword_secret:<n>` | A high-entropy value written right after a secret-sounding name, such as `API_KEY=…` |
 | `ph:<format>:<n>` | A well-known token format, such as `ph:github_token:<n>` or `ph:aws_secret_access_key:<n>`, and Phase's own tokens. There are more than 40 pattern rules. |
 
-`<id>` is the secret's ID in Phase, or its key name when the CLI has no ID. `<n>` numbers the values one rule found, the same number for the same value. In Cursor, where a placeholder must take exactly the room of the value, it is padded with `*` or cut short.
+`<id>` is the secret's ID in Phase, or its key name when the CLI has no ID. `<n>` numbers the values one rule found, the same number for the same value.
 
 Only what the model sees changes. Files, variables, and commands run through `phase run` still have the real value. `config` values are never replaced.
 
@@ -315,7 +325,7 @@ With an Agent login, commands that hand out secret values (`phase secrets export
 Phase is not reading this session's model traffic, so no secret values were handed out. The human can turn that on with phase up, or by starting the AI tool with phase ai run -- <tool>.
 ```
 
-It is refused too when the engine of `phase up` runs but the tunnel is not capturing, when leak protection is `off`, and while Phase knows the tool's model traffic is passing it unread: the tool refuses Phase's certificate (restart it so it picks up the CA), or it sends its model traffic to a host Phase doesn't read, such as Amazon Bedrock, Google Vertex AI or Azure. On `api.anthropic.com`, anything Claude Code sends that Phase can't read also pauses hand-outs to it for a minute. `phase secrets list` and `get` keep working, masked.
+It is always refused in Grok Build, whose model traffic Phase does not read. It is refused too when the engine of `phase up` runs but the tunnel is not capturing, when leak protection is `off`, and while Phase knows the tool's model traffic is passing it unread: the tool refuses Phase's certificate (restart it so it picks up the CA), or it sends its model traffic to a host Phase doesn't read, such as Amazon Bedrock, Google Vertex AI or Azure. On `api.anthropic.com`, anything Claude Code sends that Phase can't read also pauses hand-outs to it for a minute. `phase secrets list` and `get` keep working, masked.
 
 With your own login, nothing is refused: values are registered when a proxy runs, and the command warns on stderr when it couldn't register them.
 
@@ -406,7 +416,7 @@ The masking and the refusals are done by the CLI. An Agent token can still call 
 
 ## Known limits
 
-- **Cursor desktop app.** The Phase Interceptor may not guarantee egress filtering with the Cursor desktop app at the moment. See [Cursor](/integrations/agents/cursor).
+- **Grok Build (formerly Cursor).** Egress leak protection is not supported: Grok Build sends conversation content to its service in a compressed form that this version of Phase does not read. Connections work. See [Grok Build](/integrations/agents/cursor).
 - **No tunnel on Windows.** `phase up` runs on macOS and Linux. On Windows, start the tool with `phase ai run` for its model traffic to be read.
 - **Linux tunnel.** `phase up` on Linux has been tested in containers only, not yet on a Linux machine.
 - **Unknown values.** A value Phase has never read on this machine is unknown to it, unless a pattern rule matches it.
