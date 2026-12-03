@@ -282,22 +282,44 @@ A secret value is replaced with a placeholder:
 | `ph:secret:<id>` | A `secret` value that Phase knows |
 | `ph:sealed:<id>` | A `sealed` value that Phase knows |
 | `ph:dynamic:<lease-id>` | A dynamic secret lease |
-| `ph:url_password:<n>` | The password in a URL such as `postgres://user:password@host`, when it is 16 characters or more with a letter and a digit |
-| `ph:keyword_secret:<n>` | A high-entropy value written right after a secret-sounding name, such as `API_KEY=…` |
-| `ph:<format>:<n>` | A well-known token format, such as `ph:github_token:<n>` or `ph:aws_secret_access_key:<n>`, and Phase's own tokens. There are more than 40 pattern rules. |
+| `ph:phase_pat:<n>`, `ph:phase_service_token:<n>`, `ph:phase_agent_token:<n>` | A Phase personal access token, service account token or Agent token |
+| `ph:url_password:<n>` | The password in a URL such as `postgres://user:password@host`, when it is 16 characters or more with a letter and a digit. Only with known credential formats on. |
+| `ph:keyword_secret:<n>` | A random-looking value written right after a secret-sounding name, such as `API_KEY=…`. Only with known credential formats on. |
+| `ph:<format>:<n>` | A well-known token format, such as `ph:github_token:<n>` or `ph:aws_secret_access_key:<n>`. Only with known credential formats on. |
 
 `<id>` is the secret's ID in Phase, or its key name when the CLI has no ID. `<n>` numbers the values one rule found, the same number for the same value.
 
-Only what the model sees changes. Files, variables, and commands run through `phase run` still have the real value. `config` values are never replaced.
+Only what the model sees changes. Files, variables, and commands run through `phase run` still have the real value.
 
 ### Which values Phase knows
 
-- Every secret value a command hands out on this machine (`phase secrets export`, `phase run`, `phase secrets get` and `list --show` where they show values, dynamic secret leases) is registered with the Phase Interceptor first.
-- Values that `phase secrets list` and `get` read masked are registered too, without being shown. A value that holds a `${…}` reference is skipped.
-- The registered values are kept as keyed hashes, never as plaintext, with the key in your system keystore, so they are still known after the proxy restarts.
-- Pattern rules catch values Phase never registered, in the formats above.
+Phase keeps an inventory, on this machine, of the secret values the Phase CLI has fetched here. Those values are replaced wherever an AI tool sends them to its model.
 
-A value that Phase has never read on this machine, and that matches no pattern rule, is unknown to it: for example one copied from the Phase Console and pasted into a chat before any CLI command read it.
+- Every secret value a command hands out on this machine (`phase secrets export`, `phase run`, `phase shell`, `phase secrets get` and `list --show` where they show values, dynamic secret leases) is added to the inventory first.
+- Values that `phase secrets list` and `get` read masked are added too, without being shown. A stored value that holds a `${…}` reference is skipped; what it resolves to is added when a command hands it out.
+- The inventory holds keyed hashes, never the values, with the key in your system keystore, so it is still known after the proxy restarts. Without a system keystore it is kept in memory only, and a restarted proxy knows a value again once a command reads it.
+
+A value is added only when it is:
+
+- a `secret` or `sealed` value, or a dynamic secret. `config` values are never added.
+- at least 12 characters long.
+- not too plain. A value made of only a few different characters, such as one character repeated (`aaaaaaaaaaaaaaaa`) or two in turn (`abababababababab`), could turn up in ordinary text, so it is skipped.
+- no longer than 64 KB.
+
+In a JSON value, such as a service account key, each text field is added on its own, and a field under 20 characters is left out.
+
+A value in the inventory is also found when it is written another way: in Base64 (standard and URL-safe), in hex, URL-encoded, or as a JSON string. A value of several lines, such as a PEM block, is also found with its line breaks written as `\n`.
+
+Besides the inventory, Phase always looks for its own tokens by their format: personal access tokens (`pss_user:`), service account tokens (`pss_service:`) and Agent tokens (`pss_agent:`), whether or not they were fetched on this machine. It also looks for Phase's check value.
+
+**Known credential formats.** The other pattern rules, for well-known token formats, passwords in URLs and values after secret-sounding names, are off unless the Agent has **Known credential formats** turned on in the Phase Console (the Agent's **Settings**, under **Leak protection**). A change takes effect without restarting the tool. With your own login, the setting of the Agent whose Workflow you use applies. `phase ai status` shows whether they are looked for.
+
+These are not replaced:
+
+- `config` values, unless known credential formats are on and a pattern rule matches one.
+- Values shorter than 12 characters, or too plain.
+- Values over 64 KB.
+- Values the CLI has not fetched on this machine: for example one copied from the Phase Console and pasted into a chat before any CLI command read it. With known credential formats on, such a value is still replaced if a pattern rule matches it.
 
 ### What happens to a value
 
@@ -420,5 +442,5 @@ The masking and the refusals are done by the CLI. An Agent token can still call 
 - **Grok Build (formerly Cursor).** Egress leak protection is not supported: Grok Build sends conversation content to its service in a compressed form that this version of Phase does not read. Connections work. See [Grok Build](/integrations/agents/cursor).
 - **No tunnel on Windows.** `phase up` runs on macOS and Linux. On Windows, start the tool with `phase ai run` for its model traffic to be read.
 - **Linux tunnel.** `phase up` on Linux has been tested in containers only, not yet on a Linux machine.
-- **Unknown values.** A value Phase has never read on this machine is unknown to it, unless a pattern rule matches it.
+- **Unknown values.** A value the CLI has never fetched on this machine is unknown to Phase, unless it is a Phase token, or known credential formats are on and a pattern rule matches it. See [Which values Phase knows](#which-values-phase-knows).
 - **Split or changed values.** A value written in pieces, reversed or otherwise changed is not recognised. Leak protection guards against accidents, not against a process that sets out to get a value past it.
