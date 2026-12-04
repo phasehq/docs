@@ -812,6 +812,7 @@ Failures use the error envelope above, except on AWS Connections, which return a
 | --- | --- | --- |
 | `agent_access_policy_ask` | 403 | The access rules need a member's approval for this call. `details.request` is a complete request to send unchanged. |
 | `agent_access_policy_blocked` | 403 | The access rules or the secret guard (`"rule": "secret_guard"`) block this call. It can't be asked for. |
+| `credential_minting_uninspectable` | 403 | The request could not be read to rule out a call the secret guard blocks, such as a compressed or oversized body. The message says what to change. |
 | `agent_access_expired` | 403 | The Workflow's access to the Connection has ended. `details.request` asks to renew it. |
 | `agent_connection_denied` | 403 | The Connection is not authorized for this request. |
 | `agent_credential_injection_failed` | 403 | The live credential could not be added, for example because the request carried another value or was not signed with the decoy. |

@@ -391,6 +391,8 @@ Each Connection has access rules. A call is sorted into a class by its HTTP meth
 
 The **secret guard** is always on: calls that mint new credentials or take on another identity, such as AWS STS `AssumeRole` and `GetSessionToken`, IAM `CreateAccessKey` or ECR `GetAuthorizationToken`, are blocked on every Connection. New credentials in an AWS response are replaced with `PHASE_REDACTED_CREDENTIAL`.
 
+On a GraphQL API, such as GitLab's or Railway's, every call is the same method and path, so the guard goes by field. A request, or a message on a WebSocket to the same API, that names a field which hands back a new token (GitLab's `personalAccessTokenCreate` or Railway's `apiTokenCreate`, for example) is blocked wherever the name appears in it. A request the proxy can't read is refused with `credential_minting_uninspectable` and a message that says what to change: send the body as uncompressed JSON, not multipart, and send the query itself, not the hash of a stored one.
+
 Access to a Connection can be **time-limited**. When it ends, calls are refused with `agent_access_expired` and a request to renew it.
 
 ### Requests and approvals
