@@ -20,17 +20,17 @@ You can also optionally choose to initialize your App with example secrets. This
 
 ## App Readme
 
-Each App can have a readme that serves as a space for developer documentation, runbooks, onboarding notes, or any other relevant information. The readme is displayed on the App's **Home** tab and supports full markdown rendering, including headings, lists, links, code blocks, and blockquotes.
+Each App can have a readme that serves as a space for developer documentation, runbooks, onboarding notes, or any other relevant information. The readme is opened with the "README" button at the top of the App, next to "One-click Access", and supports full markdown rendering, including headings, lists, links, code blocks, and blockquotes.
 
-![app readme on home tab](/assets/images/console/apps/app-readme-home.webp)
+![README button at the top of an App](/assets/images/console/apps/app-readme-home.webp)
 
-Click the readme to expand it in a full-screen dialog for easier reading.
+Click the button to open the readme in a dialog.
 
 ![expanded app readme with markdown rendering](/assets/images/console/apps/app-readme-expanded.webp)
 
 ### Editing the readme
 
-To add or edit a readme, go to the App's **Settings** tab. The editor supports a **Write** and **Preview** toggle so you can author Markdown and preview the rendered output before saving.
+To edit a readme, click "Edit" in the readme dialog, or go to the App's **Settings** tab. The editor supports a **Write** and **Preview** toggle so you can author Markdown and preview the rendered output before saving. If an App does not have a readme yet, the button at the top of the App reads "Add README" instead.
 
 ![app readme editor in settings](/assets/images/console/apps/app-readme-editor.webp)
 
@@ -40,14 +40,14 @@ New organisations are created with an example app that includes a sample readme 
 
 ## Secrets
 
-This screen shows an overview of all Secrets in this App across all Environments. You can explore a specific Environment by clicking the Environment name in the column headers.
-You can expand a Secret to view its status in each Environment. Clicking an Environment name will take you to this Secret in the respective Environment management screen.
+The **Home** tab of an App shows all of its Secrets across all Environments in a single editor, with a column for each Environment. You can focus on a specific Environment by clicking the Environment name in the column headers.
+Secrets can be created, updated, and deleted in any Environment right here, and all of your changes are deployed together. See [Secrets](/console/secrets) for a full guide.
 
 ![app secrets](/assets/images/console/apps/app-secrets.webp)
 
 ### One-click secret access
 
-The Phase Console has a "One-click access" menu in the top right of the screen when inside of an App. Open this menu and click to copy a one-liner for either the CLI or REST API to fetch secrets from the current environment and path based on the context (this defaults to the first environment and the root / path if in the App home). The ability to access secrets over the REST API requires an SSE (Server-Side Encryption) enabled App.
+The Phase Console has a "One-click access" menu in the top right of the screen when inside of an App. Open this menu and click to copy a one-liner for either the CLI or REST API to fetch secrets from the current environment and path based on the context (this defaults to the first environment that is shown in the secrets editor and the folder you are currently viewing). The ability to access secrets over the REST API requires an SSE (Server-Side Encryption) enabled App.
 
 ![One-click access menu inside an App](/assets/images/console/apps/app-one-click-access.webp)
 
@@ -113,9 +113,27 @@ To set up a new sync:
 
 1. Navigate to the "Syncing" tab in your App.
 2. Click on "Create a new sync" and select the desired service.
-3. Follow the prompts to configure the sync, including selecting the Environment and specific secrets to sync.
+3. Follow the prompts to configure the sync, including selecting the Environment and the [Path](#choosing-a-source-path) to sync secrets from.
 
 ![secret syncing](/assets/images/console/apps/app-sync.webp)
+
+### Choosing a source path
+
+A sync reads secrets from one folder in the chosen Environment. Click the **Path** field to see every folder in that Environment, along with how many folders and secrets are directly inside each one. The list follows the Environment selected above it, so pick the Environment first.
+
+![Choose a folder to sync from](/assets/images/platform-integrations/sync-path-picker.webp)
+
+Start typing to filter the folders by name or path. What you typed is always first in the list, so pressing **Enter** uses that path exactly as typed, even if it doesn't have a folder yet. To choose a folder instead, move to it with the arrow keys and then press **Enter**. Pressing **Tab** or clicking outside the field also keeps what you typed.
+
+![Filter folders by typing](/assets/images/platform-integrations/sync-path-picker-search.webp)
+
+Once a path is chosen, a summary below the field shows how many secrets the sync will send. Click **View folder** to open that folder in a new tab and check its secrets without leaving the sync setup. You can also open any folder from the list with the link icon next to it.
+
+![Summary of the secrets that will be synced](/assets/images/platform-integrations/sync-path-summary.webp)
+
+<Note>
+A sync only sends the secrets stored directly in the chosen folder. Secrets in its subfolders are not included. To sync a subfolder, create a separate sync for it.
+</Note>
 
 Syncing allows Phase to keep your secrets up-to-date across different platforms automatically. This ensures consistency and reduces manual secret management tasks.
 
@@ -133,7 +151,7 @@ This screen shows you audit logs for all CRUD events for all Secrets and Environ
 
 ## Settings
 
-This screen shows you metadata for the App and allows you to perform administrative tasks such as changing the encryption mode of the App or deleting it permanently.
+This screen shows you metadata for the App and allows you to perform administrative tasks such as changing the encryption mode of the App or deleting it.
 
 ![App settings tab](/assets/images/console/apps/app-settings.webp)
 
@@ -159,11 +177,64 @@ Once enabled, the settings page will show you the updated Encryption mode:
 
 ### Delete an App
 
-To delete an App, click the "Delete" button in the Settings tab.
+Deleting an App locks it at once. After 24 hours, Phase permanently deletes the App and all of its Environments and Secrets. Until then, you can restore it. You can also [delete it immediately](#delete-an-app-immediately).
 
-![Delete an App confirmation dialog](/assets/images/console/apps/app-delete.webp)
+You need permission to delete Apps. See [Roles](/access-control/roles).
 
 <Warning>
- Deleting an App will permanently delete all Environments and Secrets
- associated with it.
+  Once an App has been permanently deleted, this **can't be undone**. Its secret history and logs are deleted with it.
 </Warning>
+
+To delete an App:
+
+1. Open the App's **Settings** tab, scroll down to the **Danger Zone** and click **Delete**.
+![Delete button in the App settings](/assets/images/console/apps/app-delete-button.webp)
+2. The dialog shows when the App will be deleted. Type the App name to confirm, then click **Schedule for deletion**.
+![Delete an App confirmation dialog](/assets/images/console/apps/app-delete.webp)
+
+#### Scheduled for Deletion
+
+For the next 24 hours, the App is locked:
+
+- It leaves your list of Apps. It shows under **Scheduled for deletion** at the bottom of the Apps screen, with its deletion time.
+- Its Environments and Secrets can't be read or changed from the Console, the CLI, the API or the SDKs.
+- Its secret syncs and secret rotations pause.
+
+![App scheduled for deletion on the Apps screen](/assets/images/console/apps/app-scheduled-for-deletion.webp)
+
+#### Restore an App
+
+To restore an App, click **Restore** next to it under **Scheduled for deletion**. Anyone who can delete the App can restore it.
+
+After a restore, the App works as before, and its paused syncs and rotations resume.
+
+#### Delete an App Immediately
+
+To skip the 24 hours, tick **Delete immediately** in the dialog. The button changes to **Delete now**. Phase starts deleting the App right away, and it **can't be restored**.
+
+![Delete an App immediately](/assets/images/console/apps/app-delete-immediately.webp)
+
+For an App that is already scheduled for deletion, click **Delete now** next to it under **Scheduled for deletion**.
+
+The App shows as **Being deleted** until it is gone. This usually takes a few seconds, and longer for an App with a lot of logs.
+
+#### Permanent Deletion
+
+When the 24 hours are up, or right away if you delete immediately, Phase:
+
+- Revokes active [dynamic secret](/console/dynamic-secrets) leases and [rotating secret](/console/rotating-secrets) credentials at the provider.
+- Stops the App's syncs. Secrets already synced to other services stay there.
+- Deletes the App and all of its data: Environments, Secrets, secret history and the App's logs. The organisation's audit logs keep a record of the deletion.
+- Emails the organisation's Owners, and the member who deleted the App, to confirm the deletion.
+
+#### Delayed Deletion
+
+If a lease or credential can't be revoked, Phase deletes nothing, emails the same people and tries again every hour, so a temporary problem at the provider resolves itself. Meanwhile the App shows **Deletion delayed**.
+
+While its deletion is delayed, the App can still be restored, even after the 24 hours or after an immediate deletion. If Phase no longer has access to the provider, give it access again, for example by updating its third-party credentials.
+
+In rare cases the delay comes after Phase has started deleting the App's data. The App can then no longer be restored, and the email says so.
+
+#### Self-hosting
+
+Permanent deletion of Apps and Environments runs on the `maintenance` queue, as [organisation deletion](/console/organisation#self-hosting) does. Without a worker for that queue, deleted Apps and Environments stay locked and are never deleted.

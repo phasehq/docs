@@ -648,6 +648,11 @@ These logs can be useful for troubleshooting email delivery issues when self-hos
 
     Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) container.
   </Property>
+  <Property name="GITHUB_ENTERPRISE_INTEGRATION_HOST_URL" type="string">
+    URL of the GitHub Enterprise Server instance the OAuth application is registered on, e.g. `https://github.yourdomain.com`. The integration only connects to this server. The API URL is derived from it as `https://github.yourdomain.com/api/v3`.
+
+    Referenced by the [`frontend`](https://hub.docker.com/r/phasehq/frontend) and [`backend`](https://hub.docker.com/r/phasehq/backend) containers.
+  </Property>
 </Properties>
 
 ## AWS Integration
@@ -1081,6 +1086,15 @@ These variables are not required if using the suggested [docker-compose template
     Example: `[**YOUR_DOMAIN**]` (example.com)
 
     Required by the [`backend`](https://hub.docker.com/r/phasehq/backend) and [`worker`](https://hub.docker.com/r/phasehq/backend) containers.
+  </Property>
+  <Property name="SESSION_LIFETIME_HOURS" type="number (Optional)">
+    How long a session lasts after sign-in, in hours. The time is counted from sign-in and activity does not extend it. When it ends, the user is asked to sign in again. Defaults to `24`.
+
+    Must be a whole number, `1` or more. The backend does not start with any other value.
+
+    Example: `12`
+
+    Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) container.
   </Property>
 
   <Property name="GUNICORN_WORKERS" type="number (Optional)">
