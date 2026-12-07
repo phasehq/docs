@@ -378,7 +378,7 @@ Before enabling SSO-only mode (i.e. setting `ENABLE_PASSWORD_AUTH=false`, or lea
 
 ### Email verification
 
-When SMTP is configured, new accounts must verify their email address before logging in. The verification email contains a one-time link that expires after 24 hours; if the link expires, users can request a new one from the login page.
+When SMTP is configured, new accounts must verify their email address before logging in. The verification email contains a one-time link that expires after 24 hours; if the link expires, logging in with the account's password sends a new one. These emails are sent by the [`worker`](https://hub.docker.com/r/phasehq/backend) container.
 
 If SMTP is not configured, or if `SKIP_EMAIL_VERIFICATION` is set to `true`, accounts are activated immediately at signup without email verification. See the [email gateway configuration](#email-gateway-configuration) section below for how to wire up the mailer.
 
@@ -393,7 +393,11 @@ If SMTP is not configured, or if `SKIP_EMAIL_VERIFICATION` is set to `true`, acc
   </Property>
 </Properties>
 
-When verification emails are sent, signing up with an email address that already has an account shows the same "Check your email" screen as a new signup. Nothing about the existing account changes, and its owner is emailed a link to sign in instead.
+When verification emails are sent, signup and login don't reveal which email addresses have an account:
+
+- Signing up with an email address that already has an account shows the same "Check your email" screen as a new signup. Nothing about the existing account changes, and its owner is emailed a link to sign in instead, at most once every 15 minutes.
+- Logging in to an account that isn't verified yet shows the same error as a wrong password. If the password is right, a new verification link is emailed, at most once every 15 minutes.
+- **Resend email** on the "Check your email" screen only sends to an account created in the same browser session.
 
 ---
 
@@ -408,11 +412,11 @@ Phase can ask visitors to pass an optional bot check, using [Cloudflare Turnstil
 
 The check is off unless both keys below are set. While it is off, nothing contacts Cloudflare and the frontend shows nothing.
 
-Most visitors never see the widget: it appears only when Cloudflare asks for an interaction. A passed check covers the session's other checks for 30 minutes, except signup, which always needs a fresh one.
+Most visitors never see the widget: it appears only when Cloudflare asks for an interaction. A passed check also covers the other checks in the same flow for 30 minutes, while the visitor's IP address stays the same. The flows are login and onboarding, signup and resending the verification email, and opening Lockboxes. Signup itself always needs a fresh check, and a failed login ends the pass.
 
 To turn it on:
 
-1. Create a Turnstile widget in the Cloudflare dashboard, in **Managed** mode, and add your [`HOST`](#host-configuration) to its hostnames.
+1. Create a Turnstile widget in the Cloudflare dashboard, in **Managed** mode, and add your [`HOST`](#host-configuration) to its hostnames. The backend only accepts checks solved on a hostname in [`ALLOWED_ORIGINS`](#additional-environment-variables), so add any other hostnames listed there too.
 2. Set the keys below on the `backend` container and restart it. The frontend reads the site key at runtime, so it doesn't need a rebuild.
 
 <Properties>
@@ -431,9 +435,9 @@ To turn it on:
 <Note>
 While the check is on, the backend must be able to reach `https://challenges.cloudflare.com`, and visitors' browsers load the widget from there. If the backend can't reach Cloudflare, the checked requests fail until it can.
 
-The backend sends Cloudflare the visitor's IP from the `X-Real-IP` header, so make sure your reverse proxy sets it. See [client IP detection behind reverse proxies](/self-hosting/maintenance).
+The backend reads the visitor's IP from the `X-Real-IP` header. It sends the IP to Cloudflare and ties a passed check to it, so make sure your reverse proxy sets it. See [client IP detection behind reverse proxies](/self-hosting/maintenance#client-ip-detection-behind-reverse-proxies).
 
-For local testing, Cloudflare's [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work: site key `1x00000000000000000000AA` with secret key `1x0000000000000000000000000000000AA` always passes.
+For local testing, Cloudflare's [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work: site key `1x00000000000000000000AA` with secret key `1x0000000000000000000000000000000AA` always passes. With a test secret key the backend doesn't really verify tokens, and logs a warning; don't use one in production.
 </Note>
 
 ---
