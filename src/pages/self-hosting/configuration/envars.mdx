@@ -393,6 +393,49 @@ If SMTP is not configured, or if `SKIP_EMAIL_VERIFICATION` is set to `true`, acc
   </Property>
 </Properties>
 
+When verification emails are sent, signing up with an email address that already has an account shows the same "Check your email" screen as a new signup. Nothing about the existing account changes, and its owner is emailed a link to sign in instead.
+
+---
+
+## Bot check
+
+Phase can ask visitors to pass an optional bot check, using [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/). It covers:
+
+- the email step of the login page, and password login
+- password signup, and resending the verification email
+- creating an organisation during onboarding
+- opening a [Lockbox](/console/secrets#lockbox)
+
+The check is off unless both keys below are set. While it is off, nothing contacts Cloudflare and the frontend shows nothing.
+
+Most visitors never see the widget: it appears only when Cloudflare asks for an interaction. A passed check covers the session's other checks for 30 minutes, except signup, which always needs a fresh one.
+
+To turn it on:
+
+1. Create a Turnstile widget in the Cloudflare dashboard, in **Managed** mode, and add your [`HOST`](#host-configuration) to its hostnames.
+2. Set the keys below on the `backend` container and restart it. The frontend reads the site key at runtime, so it doesn't need a rebuild.
+
+<Properties>
+  <Property name="TURNSTILE_SITE_KEY" type="string (Optional)">
+    The Turnstile widget's site key. It is passed to the browser to render the widget.
+
+    Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) container.
+  </Property>
+  <Property name="TURNSTILE_SECRET_KEY" type="string (Optional)">
+    The Turnstile widget's secret key, used by the backend to verify the check. Can be mounted from a file by suffixing `_FILE` to the key, pointing to a filepath.
+
+    Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) container.
+  </Property>
+</Properties>
+
+<Note>
+While the check is on, the backend must be able to reach `https://challenges.cloudflare.com`, and visitors' browsers load the widget from there. If the backend can't reach Cloudflare, the checked requests fail until it can.
+
+The backend sends Cloudflare the visitor's IP from the `X-Real-IP` header, so make sure your reverse proxy sets it. See [client IP detection behind reverse proxies](/self-hosting/maintenance).
+
+For local testing, Cloudflare's [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work: site key `1x00000000000000000000AA` with secret key `1x0000000000000000000000000000000AA` always passes.
+</Note>
+
 ---
 
 ## Application secrets
