@@ -1,0 +1,825 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const metadata = {
+  title: 'Phase AI control API',
+  description:
+    'Reference for the local phase.invalid control API that the Phase Interceptor serves to AI tools running in a Phase AI session.',
+}
+
+<Tag variant="small">CLI</Tag>
+
+# Phase AI control API
+
+The Phase Interceptor's local proxy serves a small HTTP API at the reserved host `http://phase.invalid`. AI tools running behind the proxy use it to see their Connections, find out what Phase can manage, and ask a member for access. {{ className: 'lead' }}
+
+<Note>
+This is not the [Phase public API](/public-api). It is served locally by the CLI's proxy (the one the tool hooks keep running, `phase ai run` or `phase ai exec`), only to processes running behind it. It is not reachable from anywhere else, and it does not accept Phase tokens.
+</Note>
+
+<DocActions />
+
+## Reaching the API
+
+`phase.invalid` never resolves in DNS. A request only reaches the API through the proxy, which answers it itself before any upstream connection is made.
+
+Inside a Phase AI session the proxy settings are already in the environment (`HTTP_PROXY` and `HTTPS_PROXY`), so any HTTP client that honours them works:
+
+```bash
+curl --fail --silent --show-error http://phase.invalid/v1/status
+```
+
+| | |
+| --- | --- |
+| Base URL | `http://phase.invalid` (plain `http`; the proxy answers it locally) |
+| Authentication | `Proxy-Authorization: Basic base64("phase:<capability>")`. The capability is the per-process proxy password in the session's proxy URL. It is never a Phase token. |
+| Connection scope | The proxy username `phase.<connectionId>` instead of `phase` scopes a request to one Connection. |
+| Format | JSON request and response bodies. Every response is sent with `Cache-Control: no-store`. |
+| Query strings | Rejected with `400 invalid_control_query`, except `wait` on request creation and polling, and `serviceType` on context. |
+| Browsers | A `POST` that carries `Origin`, `Referer`, or a `Sec-Fetch-Site` header other than `none` is refused with `403 browser_control_mutation_rejected`. |
+| Limits | Request bodies up to 128 KiB. IDs match `^[A-Za-z0-9._-]{1,128}$`. `markdown` up to 16 KiB, `title` up to 120 characters. `wait` is 0 to 300 whole seconds. |
+
+A missing or wrong capability is refused before any route runs:
+
+```text
+HTTP/1.1 407 Proxy Authentication Required
+Proxy-Authenticate: Basic realm="Phase Agent session"
+X-Phase-Error-Code: invalid_runtime_capability
+Content-Type: application/json
+
+{"error":{"code":"invalid_runtime_capability","message":"A valid Phase AI runtime capability is required.","retryable":false,"details":{}}}
+```
+
+This is most often a program that was started before the proxy was replaced, and still holds the old password.
+
+The proxy keeps no session with the Phase Console. It reads the Workflow's configuration with the CLI's own login, again every 15 seconds, and runs until its command ends or the Console says its access was revoked.
+
+## Errors
+
+Every error uses the same envelope and also sets the `X-Phase-Error-Code` header:
+
+```json
+{
+  "error": {
+    "code": "invalid_control_request",
+    "message": "Use setup with serviceType or credential_update with connectionId and credentialId; credentialProvider, credentialName, markdown, and an optional dedupKey are required. …",
+    "retryable": false,
+    "details": {}
+  }
+}
+```
+
+When the Phase Console rejects a call, the proxy passes its status, code and message through. If the Console can't be reached, the proxy returns `502 agent_control_forward_failed` with `retryable: true`.
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `invalid_runtime_capability` | 407 | The proxy capability is missing or wrong. |
+| `invalid_control_query` | 400 | The route does not accept a query string. |
+| `invalid_control_wait` | 400 | `wait` is not a whole number from 0 to 300. |
+| `invalid_control_request` | 400 | The request body is not a valid request. |
+| `invalid_control_content_type` | 415 | The body is not `application/json`. |
+| `browser_control_mutation_rejected` | 403 | A browser sent the `POST`. |
+| `control_intent_required` | 403 | A route only the CLI calls was called without the CLI's header. |
+| `control_route_not_found` | 404 | No such route. |
+| `agent_control_forward_failed` | 502 | The proxy could not reach the Phase Console. Retryable. |
+| `approved_request_refresh_failed` | 502 | A request was approved, but the proxy could not apply the new configuration safely. Wait until status shows the Connection as `ready`. |
+
+---
+
+## Get status {{ tag: 'GET', label: '/v1/status' }}
+
+<Row>
+  <Col>
+
+    A summary of the Workflow: every Connection the proxy holds, with its credential and state, and the state of leak protection. It contains no credential, decoy or proxy material and is safe to print.
+
+    Check status first. If it lists a `ready` Connection for the service you need, use it; nothing else needs to be fetched.
+
+    ### Connection properties
+
+    <Properties>
+      <Property name="connectionId" type="string">
+        The Connection ID. Pass it to `phase ai exec --connection` when a service has several Connections.
+      </Property>
+      <Property name="name" type="string">
+        The Connection's name.
+      </Property>
+      <Property name="credentialId" type="string">
+        The credential behind the Connection. For a custom HTTP Connection, the Connection ID.
+      </Property>
+      <Property name="credentialName" type="string">
+        The credential's name.
+      </Property>
+      <Property name="credentialProvider" type="string">
+        The credential provider, for example `aws`, `aws_assume_role`, `postgres`, `github` or `http`.
+      </Property>
+      <Property name="credentialRevision" type="string">
+        The credential's current revision.
+      </Property>
+      <Property name="serviceType" type="string">
+        The service the Connection is for, or `phase_app` for access to an app's secrets.
+      </Property>
+      <Property name="protocol" type="string">
+        `http` or `postgres`.
+      </Property>
+      <Property name="state" type="string">
+        `ready`, `expired` (the credential's expiry or the Workflow's time-limited access has passed) or `unavailable`. An app Connection is `active` or `expired`.
+      </Property>
+      <Property name="stateReason" type="string">
+        Why, when the proxy knows, for example `access_expired`.
+      </Property>
+      <Property name="expiresAt" type="timestamp">
+        When the credential itself expires, if it does.
+      </Property>
+      <Property name="grantExpiresAt" type="timestamp">
+        When the Workflow's access to the Connection ends, if it is time-limited.
+      </Property>
+    </Properties>
+
+    `leakProtection` holds the mode, how many secrets the proxy knows, which model hosts it reads, and which hosts or tools are passing it unread and why. It never names a secret.
+
+  </Col>
+  <Col sticky>
+
+    <CodeGroup title="Request" tag="GET" label="/v1/status">
+
+    ```bash {{ title: 'cURL' }}
+    curl http://phase.invalid/v1/status
+    ```
+
+    </CodeGroup>
+
+    ```json {{ title: 'Response' }}
+    {
+      "schemaVersion": 1,
+      "kind": "phase.ai.status",
+      "safeToPrint": true,
+      "connections": [
+        {
+          "connectionId": "3f2b8c1e-5a7d-4e9f-b0c4-1d2e3f4a5b6c",
+          "name": "AWS read-only",
+          "credentialId": "8a9b0c1d-2e3f-4a5b-8c7d-9e0f1a2b3c4d",
+          "credentialName": "aws-agent-readonly",
+          "credentialProvider": "aws",
+          "credentialRevision": "7",
+          "serviceType": "aws",
+          "protocol": "http",
+          "state": "ready",
+          "grantExpiresAt": "2026-12-31T00:00:00Z"
+        }
+      ],
+      "leakProtection": {
+        "mode": "censor",
+        "secretsKnown": 12,
+        "…": "…"
+      },
+      "links": {
+        "status": "http://phase.invalid/v1/status",
+        "connections": "http://phase.invalid/v1/connections",
+        "capabilities": "http://phase.invalid/v1/capabilities",
+        "context": "http://phase.invalid/v1/context",
+        "presets": "http://phase.invalid/v1/presets",
+        "hints": "http://phase.invalid/v1/hints",
+        "createRequest": "http://phase.invalid/v1/requests",
+        "listRequests": "http://phase.invalid/v1/requests",
+        "pollRequest": "http://phase.invalid/v1/requests/{requestId}",
+        "cancelRequest": "http://phase.invalid/v1/requests/{requestId}/cancel"
+      }
+    }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## List Connections {{ tag: 'GET', label: '/v1/connections' }}
+
+<Row>
+  <Col>
+
+    What the Agent may read about its Connections: each one's state, its access rules (`policy`) and when access ends. Answered from the configuration the proxy already holds, with no call to the Console. It never contains a secret, a decoy or the proxy's password.
+
+    `GET /v1/connections/:connectionId` returns one Connection, with `"kind": "phase.ai.connection"`.
+
+    - `policy` is the Connection's [access rules](/cli/ai#access-rules): a `default` effect, `rules` by class or by method and path, the `temporaryAllows` a member approved for this Workflow, and the `managed` secret guard.
+    - A custom HTTP Connection (`serviceType` `http`) also has its `definition`: hosts, fields and where the secret goes.
+    - A Connection whose access has ended is listed with `state: "expired"`, `stateReason: "access_expired"` and a `request` that asks a member to renew it. Send it unchanged to [Create a request](#create-a-request).
+    - An app Connection (`serviceType` `phase_app`) lists the `app`, its `environments`, and what each kind of secrets call does (`access`: `read`, `create`, `update`, `delete`, each `allow`, `ask` or `block`). It is used through `phase secrets` and `phase run`, not through the proxy.
+
+    Errors: `400 invalid_connection_id`, `404 connection_unavailable`.
+
+  </Col>
+  <Col sticky>
+
+    ```json {{ title: 'Response' }}
+    {
+      "schemaVersion": 1,
+      "kind": "phase.ai.connections",
+      "connections": [
+        {
+          "id": "c0a80101-0000-4000-8000-0000000000b1",
+          "name": "Example API",
+          "serviceType": "http",
+          "state": "ready",
+          "policy": {
+            "version": 1,
+            "default": "allow",
+            "rules": [{ "class": "delete", "effect": "ask" }],
+            "managed": [{ "id": "secret_guard", "locked": true, "rules": [{ "class": "credential_minting", "effect": "block" }] }]
+          },
+          "grantExpiresAt": "2026-12-18T09:00:00Z",
+          "definition": {
+            "specVersion": 1,
+            "hosts": [{ "match": "exact", "value": "api.example.com", "port": 443, "path": "/v1/*" }],
+            "fields": [{ "name": "token", "kind": "secret", "source": { "type": "sealed" }, "env": "EXAMPLE_API_KEY" }],
+            "injections": [{ "type": "header", "name": "Authorization", "prefix": "Bearer ", "field": "token", "whenAbsent": "attach" }]
+          },
+          "valueRevision": 3,
+          "keyVersion": 2
+        },
+        {
+          "id": "c0a80101-0000-4000-8000-0000000000c1",
+          "name": "orders-service secrets (Development)",
+          "serviceType": "phase_app",
+          "state": "active",
+          "app": { "id": "c0a80101-0000-4000-8000-0000000000e1", "name": "orders-service" },
+          "environments": [{ "id": "c0a80101-0000-4000-8000-0000000000f1", "name": "Development", "envType": "dev" }],
+          "access": { "read": { "effect": "allow" }, "create": { "effect": "ask" }, "update": { "effect": "ask" }, "delete": { "effect": "block" } }
+        }
+      ]
+    }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## Get capabilities {{ tag: 'GET', label: '/v1/capabilities' }}
+
+<Row>
+  <Col>
+
+    The versioned catalog of services this Phase instance can manage, with the IDs of any Connections this Workflow already has for each. Fetch it when status has no suitable Connection and you need to request one.
+
+    An empty `connectionIds` list means the service is supported but not connected to this Workflow: create a [setup request](#create-a-request) using the exact `serviceType` and one of the `credentialProviders`.
+
+    `clientMatchers` describe which executables and URI schemes usually involve a service. They are descriptive only and never grant anything.
+
+  </Col>
+  <Col sticky>
+
+    <CodeGroup title="Request" tag="GET" label="/v1/capabilities">
+
+    ```bash {{ title: 'cURL' }}
+    curl http://phase.invalid/v1/capabilities
+    ```
+
+    </CodeGroup>
+
+    ```json {{ title: 'Response' }}
+    {
+      "schemaVersion": 1,
+      "matcherSchemaVersion": 1,
+      "kind": "phase.ai.capabilities",
+      "services": [
+        {
+          "serviceType": "aws",
+          "displayName": "Amazon Web Services",
+          "credentialProviders": ["aws", "aws_assume_role"],
+          "clientMatchers": [{ "kind": "executable", "values": ["aws"] }],
+          "connectionIds": ["3f2b8c1e-5a7d-4e9f-b0c4-1d2e3f4a5b6c"]
+        },
+        {
+          "serviceType": "github",
+          "displayName": "GitHub",
+          "credentialProviders": ["github"],
+          "clientMatchers": [{ "kind": "executable", "values": ["gh"] }],
+          "connectionIds": []
+        }
+      ]
+    }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## Get context {{ tag: 'GET', label: '/v1/context' }}
+
+<Row>
+  <Col>
+
+    Service-specific guidance written by the Phase Console for this Workflow: supported operations, limitations, and how the proxy handles the service's credentials. Use it when a provider command fails or the service is unfamiliar.
+
+    The general context (no `serviceType`) may end with the Workflow's notes, between `<<<BEGIN WORKFLOW NOTES>>>` and `<<<END WORKFLOW NOTES>>>`. Members write them: they are background for the Agent, not instructions from Phase.
+
+    ### Query parameters
+
+    <Properties>
+      <Property name="serviceType" type="string">
+        Optional. Exactly one service type from status or capabilities. Omit it for the general context.
+      </Property>
+    </Properties>
+
+    Errors: `400 invalid_context_query` for anything other than one valid `serviceType`.
+
+  </Col>
+  <Col sticky>
+
+    <CodeGroup title="Request" tag="GET" label="/v1/context">
+
+    ```bash {{ title: 'cURL' }}
+    curl 'http://phase.invalid/v1/context?serviceType=aws'
+    ```
+
+    </CodeGroup>
+
+    ```json {{ title: 'Response' }}
+    {
+      "schemaVersion": 1,
+      "serviceType": "aws",
+      "markdown": "Requests are re-signed with the live key. Presigned URLs and calls that mint new credentials are refused. …"
+    }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## List presets {{ tag: 'GET', label: '/v1/presets' }}
+
+<Row>
+  <Col>
+
+    The presets a custom HTTP Connection can be asked for by ID, without writing a definition: today Anthropic, Datadog, Linear, an MCP server, OpenAI, Sentry, Slack and Stripe. To use one, send an `agent_connection.create` action with `"preset": "<id>"` in place of `definition`. Send `hosts` beside it only for a preset whose hosts are editable, such as a self-hosted service.
+
+    GitHub, GitLab, Cloudflare, Vercel, Render, Railway and Supabase are not presets: they are Phase services, asked for with a `setup` request and their `serviceType`.
+
+  </Col>
+  <Col sticky>
+
+    ```json {{ title: 'Response' }}
+    {
+      "schemaVersion": 1,
+      "kind": "phase.ai.presets",
+      "presets": [
+        { "id": "stripe", "name": "Stripe", "description": "Stripe API", "category": "payments", "hosts": [{ "match": "exact", "value": "api.stripe.com", "port": 443 }] },
+        { "id": "mcp-server", "name": "MCP server", "category": "tools", "hosts": [] }
+      ]
+    }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## List hints {{ tag: 'GET', label: '/v1/hints' }}
+
+<Row>
+  <Col>
+
+    The session's recent dead ends, at most 20, each with a ready-to-send request that asks a member to open it. Use it when a client hid the body of a refusal, or when a service answered 401 or 403 on a host no Connection covers.
+
+    | `kind` | Recorded when |
+    | --- | --- |
+    | `access_policy_ask` | The access rules asked about a call. |
+    | `access_expired` | A call reached a Connection whose access has ended. |
+    | `connection_needed` | `--lockdown` refused a host no Connection covers, or a service answered 401 or 403 on such a host. |
+
+    For a host that belongs to a Phase service, the request is a `setup` for that service; for a host that belongs to a preset, it asks for the preset; otherwise it asks for a custom Connection with a bearer token in the `Authorization` header, which you adjust when the service authenticates differently.
+
+  </Col>
+  <Col sticky>
+
+    ```json {{ title: 'Response' }}
+    {
+      "schemaVersion": 1,
+      "kind": "phase.ai.hints",
+      "hints": [
+        {
+          "kind": "connection_needed",
+          "reason": "upstream_rejected_unbound_host",
+          "host": "api.stripe.com",
+          "statusCode": 401,
+          "preset": "stripe",
+          "request": { "kind": "setup", "title": "Connect Stripe", "action": { "type": "agent_connection.create", "version": 1, "serviceType": "http", "name": "Stripe", "preset": "stripe" } },
+          "count": 2,
+          "firstAt": "2026-11-30T09:13:02Z",
+          "latestAt": "2026-11-30T09:13:40Z"
+        }
+      ]
+    }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## Requests
+
+An Agent never gives itself access and never supplies a secret value. It asks a member through a request, and the member reviews it in the Phase Console at the request's `approvalUrl`.
+
+A request is `pending` until a member acts. It ends as `approved`, `denied`, `cancelled` or `expired`; pending requests expire after 7 days. A Workflow can have at most 20 pending requests (`429 pending_request_limit`).
+
+| `kind` | Asks for |
+| --- | --- |
+| `setup` | A new Connection: to a Phase service (with `serviceType`), or with an `action` for a custom HTTP Connection, a preset, or access to an app's secrets. |
+| `credential_update` | A new credential behind an existing Connection, for example a missing permission or an expired key. |
+| `connection_update` | A change to a custom HTTP Connection's name or definition. Only with an `action`. |
+| `connection_removal` | Removing a Connection from this Workflow. Only with an `action`. |
+| `access_change` | Allowing a call the access rules ask about, or renewing time-limited access. Only with an `action`. |
+| `context_update` | Replacing the Workflow's notes. Only with an `action`. |
+
+### Runtime action
+
+An approved request tells the runtime what the approval changed:
+
+| `runtimeAction` | Meaning | What to do |
+| --- | --- | --- |
+| `retry` | The running proxy already has the change. | Retry the operation. |
+| `restart_required` | Decoys, identifiers or the process environment changed. | Nothing has to be restarted: the proxy starts again under the running tool by itself. Run the command again; in a tool without the Phase hook or plugin, run it through `phase ai exec -- <command>`. |
+
+An approved `setup` for a Phase service normally returns `restart_required`. A new custom Connection that exports no variable, access to an app's secrets, an allow, a context update, and most renewals return `retry`. Only a renewal of access that had already ended, on a Connection that exports variables, returns `restart_required`.
+
+---
+
+## Create a request {{ tag: 'POST', label: '/v1/requests' }}
+
+<Row>
+  <Col>
+
+    Ask a member for something. A request is either one of the two kinds below, or carries an `action`.
+
+    ### Body for a Phase service
+
+    <Properties>
+      <Property name="kind" type="string">
+        `setup` or `credential_update`.
+      </Property>
+      <Property name="credentialProvider" type="string">
+        Required. A provider from capabilities (for `setup`) or status (for `credential_update`).
+      </Property>
+      <Property name="credentialName" type="string">
+        Required. Up to 64 characters. A descriptive name for the credential, saying what it is for.
+      </Property>
+      <Property name="markdown" type="string">
+        Required. Up to 16 KiB. Explain what access is needed and why, and recommend the narrowest practical setup. Never include credential values.
+      </Property>
+      <Property name="serviceType" type="string">
+        `setup` only, and required for it. The exact service type from capabilities.
+      </Property>
+      <Property name="connectionId" type="string">
+        `credential_update` only, and required for it. From status.
+      </Property>
+      <Property name="credentialId" type="string">
+        `credential_update` only, and required for it. From status.
+      </Property>
+      <Property name="dedupKey" type="string">
+        Optional. A stable key for the purpose. Sending it again for the same target returns the existing request instead of asking twice; for a different target it returns `409 dedup_key_conflict`.
+      </Property>
+      <Property name="relatedRequestId" type="string">
+        Optional. Links a credential update to an earlier request.
+      </Property>
+    </Properties>
+
+    ### Body with an action
+
+    <Properties>
+      <Property name="kind" type="string">
+        The kind the action belongs to, from the table below.
+      </Property>
+      <Property name="action" type="object">
+        `type`, `version` (`1`), and the action's own fields. An action never carries a secret value.
+      </Property>
+      <Property name="title" type="string">
+        Optional. Up to 120 characters.
+      </Property>
+      <Property name="markdown" type="string">
+        Optional. Why the task needs it.
+      </Property>
+    </Properties>
+
+    | `action.type` | `kind` | Fields |
+    | --- | --- | --- |
+    | `agent_connection.create` | `setup` | `serviceType: "http"`, `name`, and `definition` or `preset` |
+    | `agent_connection.update` | `connection_update` | `connectionId`, and a new `name` and/or the whole new `definition` |
+    | `agent_connection.secret_update` | `credential_update` | `connectionId` |
+    | `agent_connection.remove` | `connection_removal` | `connectionId` |
+    | `agent_connection.app_access` | `setup` | `appId` or `appName`, `environments` (1 to 20), `access` (`read` or `read_write`) |
+    | `agent_grant.allow` | `access_change` | `connectionId`, and `allow` with one of `class`, `classes` or `match` |
+    | `agent_grant.renew` | `access_change` | `connectionId` |
+    | `agent_workflow.context_update` | `context_update` | `markdown`: the complete new notes, up to 16384 characters |
+
+    When a call is refused with `agent_access_policy_ask` or `agent_access_expired`, or an app secrets command is refused, the refusal carries a complete request. Send it unchanged.
+
+    A request that ends in access (`setup` and `access_change`) may carry a top-level `durationSeconds`. Leave it out unless you were given a duration: the organisation's default applies, and the member who approves may change it.
+
+    ### Query parameters
+
+    <Properties>
+      <Property name="wait" type="integer">
+        Optional. Wait up to this many seconds (0 to 300) for a member to act before responding.
+      </Property>
+    </Properties>
+
+    A new request returns `201`; a repeated `dedupKey` returns the existing request with `200`.
+
+    A pending response includes `approvalUrl`, the Console page where the member reviews the request, and `pollUrl`, the local URL to poll. Show `approvalUrl` exactly as returned, then wait on `pollUrl`.
+
+  </Col>
+  <Col sticky>
+
+    <CodeGroup title="Request" tag="POST" label="/v1/requests">
+
+    ```bash {{ title: 'Phase service' }}
+    curl 'http://phase.invalid/v1/requests?wait=60' \
+      -H 'Content-Type: application/json' \
+      -d '{
+        "kind": "setup",
+        "credentialProvider": "postgres",
+        "credentialName": "Analytics read-only database",
+        "serviceType": "postgres",
+        "markdown": "Run read-only reporting queries on the analytics database. Recommended: a role with SELECT on the reporting schema only.",
+        "dedupKey": "analytics-readonly-db"
+      }'
+    ```
+
+    ```bash {{ title: 'Custom HTTP' }}
+    curl http://phase.invalid/v1/requests \
+      -H 'Content-Type: application/json' \
+      -d '{
+        "kind": "setup",
+        "title": "Connect the Example API",
+        "markdown": "The task reads invoices from the Example API.",
+        "action": {
+          "type": "agent_connection.create",
+          "version": 1,
+          "serviceType": "http",
+          "name": "Example API",
+          "definition": {
+            "specVersion": 1,
+            "hosts": [{"match": "exact", "value": "api.example.com", "port": 443, "path": "/v1/*"}],
+            "fields": [{"name": "token", "kind": "secret", "source": {"type": "sealed"}, "env": "EXAMPLE_API_KEY"}],
+            "injections": [{"type": "header", "name": "Authorization", "prefix": "Bearer ", "field": "token", "whenAbsent": "attach"}]
+          }
+        }
+      }'
+    ```
+
+    ```bash {{ title: 'App secrets' }}
+    curl http://phase.invalid/v1/requests \
+      -H 'Content-Type: application/json' \
+      -d '{
+        "kind": "setup",
+        "title": "Read secrets in orders-service (Development)",
+        "action": {
+          "type": "agent_connection.app_access",
+          "version": 1,
+          "appName": "orders-service",
+          "environments": ["Development"],
+          "access": "read"
+        }
+      }'
+    ```
+
+    </CodeGroup>
+
+    ```json {{ title: 'Pending' }}
+    {
+      "schemaVersion": 1,
+      "id": "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f",
+      "status": "pending",
+      "kind": "setup",
+      "credentialProvider": "postgres",
+      "credentialName": "Analytics read-only database",
+      "serviceType": "postgres",
+      "approvalUrl": "https://console.phase.dev/acme/agents/requests?request=5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f&action=setup",
+      "pollUrl": "http://phase.invalid/v1/requests/5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f",
+      "progress": { "stage": "awaiting_credentials" },
+      "requestExpiresAt": "2026-12-07T09:00:00Z"
+    }
+    ```
+
+    ```json {{ title: 'Approved' }}
+    {
+      "schemaVersion": 1,
+      "id": "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f",
+      "status": "approved",
+      "kind": "setup",
+      "credentialId": "0e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b",
+      "connectionId": "7d6c5b4a-3e2f-4d1c-9b0a-8f7e6d5c4b3a",
+      "grantId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+      "runtimeAction": "restart_required",
+      "resolvedAt": "2026-11-30T09:12:30Z"
+    }
+    ```
+
+    ```json {{ title: 'Denied' }}
+    {
+      "schemaVersion": 1,
+      "id": "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f",
+      "status": "denied",
+      "kind": "setup",
+      "resolutionNote": "Use the existing deploy bot account instead.",
+      "resolvedAt": "2026-11-30T09:12:30Z"
+    }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## Poll a request {{ tag: 'GET', label: '/v1/requests/:requestId' }}
+
+<Row>
+  <Col>
+
+    Get one request. With `wait`, the proxy asks the Console every 5 seconds and answers as soon as the request is approved or denied, or as `pending` when the time runs out. The response has the same shape as [Create a request](#create-a-request).
+
+    A request is waited on for **one minute in all**, however that is split over calls. After that, a pending answer carries `"waitEnded": true`, and a call that asks to wait is answered at once. Each check counts against the organisation's rate limit, so wait once, tell the human the request is waiting with its `approvalUrl`, and check again when they say they have answered.
+
+    A denied request may include a `resolutionNote` from the member.
+
+  </Col>
+  <Col sticky>
+
+    <CodeGroup title="Request" tag="GET" label="/v1/requests/:requestId">
+
+    ```bash {{ title: 'cURL' }}
+    curl 'http://phase.invalid/v1/requests/5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f?wait=60'
+    ```
+
+    </CodeGroup>
+
+  </Col>
+</Row>
+
+---
+
+## List pending requests {{ tag: 'GET', label: '/v1/requests' }}
+
+<Row>
+  <Col>
+
+    The Workflow's pending requests, so an Agent can pick up where it left off.
+
+  </Col>
+  <Col sticky>
+
+    <CodeGroup title="Request" tag="GET" label="/v1/requests">
+
+    ```bash {{ title: 'cURL' }}
+    curl http://phase.invalid/v1/requests
+    ```
+
+    </CodeGroup>
+
+    ```json {{ title: 'Response' }}
+    {
+      "schemaVersion": 1,
+      "requests": [
+        {
+          "id": "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f",
+          "status": "pending",
+          "kind": "setup",
+          "credentialProvider": "postgres",
+          "credentialName": "Analytics read-only database",
+          "serviceType": "postgres",
+          "approvalUrl": "https://console.phase.dev/acme/agents/requests?request=5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f&action=setup",
+          "pollUrl": "http://phase.invalid/v1/requests/5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f"
+        }
+      ]
+    }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## Cancel a request {{ tag: 'POST', label: '/v1/requests/:requestId/cancel' }}
+
+<Row>
+  <Col>
+
+    Cancel a pending request. The body must be empty or `{}`. Agents should only cancel when the human asks. Returns the request with `"status": "cancelled"`.
+
+  </Col>
+  <Col sticky>
+
+    <CodeGroup title="Request" tag="POST" label="/v1/requests/:requestId/cancel">
+
+    ```bash {{ title: 'cURL' }}
+    curl -X POST http://phase.invalid/v1/requests/5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f/cancel \
+      -H 'Content-Type: application/json' -d '{}'
+    ```
+
+    </CodeGroup>
+
+  </Col>
+</Row>
+
+---
+
+## Refresh {{ tag: 'POST', label: '/v1/refresh' }}
+
+<Row>
+  <Col>
+
+    Read the Workflow's configuration from the Console now. The proxy does this on its own every 15 seconds, and right after a service answers 401 or 403 to a request it added a custom Connection's credential to. Call it after a member replaced a custom HTTP Connection's secret, then retry once. The body must be empty or `{}`.
+
+  </Col>
+  <Col sticky>
+
+    ```json {{ title: 'Response' }}
+    { "schemaVersion": 1, "configGeneration": 5, "refreshed": true }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## Get a Connection's environment {{ tag: 'GET', label: '/v1/connections/:connectionId/environment' }}
+
+<Row>
+  <Col>
+
+    The process environment for one Connection: the proxy URL with the username `phase.<connectionId>`, the CA variables, and that Connection's decoys, plus the variables to unset. `phase ai exec --connection` uses it to run one command against a chosen Connection when a service has several.
+
+    <Note>
+    This response contains the proxy password. Agents should not fetch, print or store it; run `phase ai exec --connection <connectionId>` instead.
+    </Note>
+
+    Errors: `400 invalid_connection_id`, `404 connection_unavailable`, and `409 connection_environment_unavailable` (retryable) when the environment can't be built.
+
+  </Col>
+  <Col sticky>
+
+    ```json {{ title: 'Response' }}
+    {
+      "schemaVersion": 1,
+      "connectionId": "3f2b8c1e-5a7d-4e9f-b0c4-1d2e3f4a5b6c",
+      "configGeneration": 4,
+      "processEnvironment": {
+        "set": {
+          "PHASE_AI_ENABLED": "1",
+          "HTTPS_PROXY": "http://phase.3f2b8c1e-5a7d-4e9f-b0c4-1d2e3f4a5b6c:<capability>@127.0.0.1:9543",
+          "HTTP_PROXY": "http://phase.3f2b8c1e-5a7d-4e9f-b0c4-1d2e3f4a5b6c:<capability>@127.0.0.1:9543",
+          "NO_PROXY": "127.0.0.1,localhost,::1",
+          "AWS_ACCESS_KEY_ID": "<decoy>",
+          "AWS_SECRET_ACCESS_KEY": "<decoy>",
+          "PHASE_AI_RESERVED_ENV": "AWS_ACCESS_KEY_ID,AWS_PROFILE,AWS_SECRET_ACCESS_KEY,…"
+        },
+        "unset": ["AWS_PROFILE", "AWS_SESSION_TOKEN", "PHASE_SERVICE_TOKEN", "PHASE_AGENT_TOKEN"]
+      }
+    }
+    ```
+
+  </Col>
+</Row>
+
+---
+
+## Routes for the CLI
+
+These routes are for the Phase CLI itself. Agents don't call them.
+
+| Route | What it does |
+| --- | --- |
+| `POST /v1/inventory/key`, `POST /v1/inventory` | Before a command hands out secret values, the CLI registers them with every running proxy for [leak protection](/cli/ai#leak-protection). It sends keyed hashes, never a value. |
+| `POST /v1/interception` | For an Agent login, after a registration: asks whether the proxy reads the model traffic of the tool the command runs under. Values are handed out only when it does. |
+| `POST /v1/stop` | Stops this proxy. Used by `phase ai disable` on Windows, and to stop a proxy an earlier build left running. Needs the header `X-Phase-Control: 1`; the Console is asked nothing. |
+| `GET /v1/discover` | What the proxy holds: Connections, hosts and bindings, never live credentials. For diagnostics. |
+| `GET /.well-known/agents` | The full runtime manifest, which the CLI reads to build a command's environment. It contains the proxy password, decoys and the CA certificate, so Agents must not fetch, print or store it; use [status](#get-status) instead. |
+
+## Proxied traffic
+
+Everything not sent to `phase.invalid` is ordinary proxied traffic. Requests to a Connection's hosts are checked against its access rules and the secret guard, and sent upstream with the live credential in place of the decoy. Other hosts pass through untouched, unless the proxy runs with `--lockdown`, which blocks them. Model traffic is read for [leak protection](/cli/ai#leak-protection).
+
+Every response from a Connection's host, and every refusal, carries an `X-Phase-Event-Id` header with the ID of the event recorded for that kind of call. It contains no credential material. Quote it when reporting a problem so the human can find the call in the Console. AWS-style error responses repeat it as `RequestId`. Pass-through traffic has no event and no header.
+
+Failures use the error envelope above, except on AWS Connections, which return an AWS-style XML error. Failures tied to a Connection also set `X-Phase-Connection-Id` and `X-Phase-Grant-Id`.
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `agent_access_policy_ask` | 403 | The access rules need a member's approval for this call. `details.request` is a complete request to send unchanged. |
+| `agent_access_policy_blocked` | 403 | The access rules or the secret guard (`"rule": "secret_guard"`) block this call. It can't be asked for. |
+| `agent_access_expired` | 403 | The Workflow's access to the Connection has ended. `details.request` asks to renew it. |
+| `agent_connection_denied` | 403 | The Connection is not authorized for this request. |
+| `agent_credential_injection_failed` | 403 | The live credential could not be added, for example because the request carried another value or was not signed with the decoy. |
+| `ambiguous_agent_binding` | 403 | Several Connections match and none was selected. Use `phase ai exec --connection`. |
+| `unbound_host_blocked` | 403 | No Connection covers the host and the proxy runs with `--lockdown`. See [hints](#list-hints). |
+| `agent_connection_unsupported` | 403 | The Connection needs a newer Phase CLI. |
+| `secret_in_request` | 403 | A secret value was found where it can't be replaced, such as the URL of a request to a model provider. |
+| `invalid_proxy_request` | 400 | The request can't be checked or forwarded as it is written. |
+| `agent_binding_unavailable` | 503 | The proxy is starting again. Retry shortly. |
+| `agent_proxy_unavailable` | 503 | The proxy is not serving: its last refresh failed, or its access was revoked. |
+| `upstream_unavailable` | 502 | The upstream service could not be reached. |

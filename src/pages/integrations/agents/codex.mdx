@@ -1,89 +1,187 @@
 import { Tag } from '@/components/Tag'
 import { DocActions } from '@/components/DocActions'
 
-export const description = 'Integrate Phase with OpenAI Codex'
+export const metadata = {
+  title: 'OpenAI Codex',
+  description: 'Use Phase with OpenAI Codex: Connections to third-party services with live credentials kept out of reach, app secrets, and leak protection.',
+}
 
 <Tag variant="small">INTEGRATE</Tag>
 
 # OpenAI Codex
 
-Manage Phase secrets directly from [OpenAI Codex](https://developers.openai.com/codex/cli). Codex can list, create, update, and delete secrets, run processes with injected secrets, and manage your Phase environments — all from natural language.
+Use Phase from [OpenAI Codex](https://developers.openai.com/codex/cli) in three ways. {{ className: 'lead' }}
+
+- **Connections**: Codex uses services such as AWS, GitHub and PostgreSQL through your Agent Workflow's Connections, approved in the Phase Console. It only ever sees decoy credentials; the Phase Interceptor swaps in the live ones. See [Phase AI](/cli/ai).
+- **App secrets**: with an Agent login, Codex works with the Phase apps and environments a member granted it.
+- **Leak protection**: secret values Phase hands out are replaced with placeholders before they reach OpenAI, when Phase reads Codex's model traffic.
 
 <DocActions />
 
 ## Prerequisites
 
-- [Phase CLI installed and authenticated](/cli/usage)
-- [OpenAI Codex CLI](https://developers.openai.com/codex/cli) installed
+- The [Phase CLI](/cli/install), installed and up to date.
+- [OpenAI Codex](https://developers.openai.com/codex/cli) installed.
+- The Codex CLI on your `PATH`, even if you use the Codex app. `phase ai enable` uses it to install the plugin.
+- An Agent and a Workflow in the Phase Console.
 
 ## Setup
 
-### 1. Enable AI integration
+### 1. Log in
+
+Log in with an Agent token for the Agent, created in the Phase Console:
 
 ```fish
-phase ai enable
+phase auth --mode token
 ```
 
-Select **Codex** when prompted. This installs the Phase skill to `~/.agents/skills/phase-cli/SKILL.md` and configures secret visibility.
+To use Connections with your own login instead, set the Workflow in the next step with `--workflow <workflowId>`.
 
-You'll be asked whether AI agents can see secret values:
-- **Mask values** (recommended) — `secret` and `sealed` types show as `[REDACTED]`
-- **Show values** — `secret` and `config` types are visible; `sealed` is always hidden
+### 2. Enable Phase for Codex
 
-### 2. Start using Phase in Codex
+Run this yourself, in your own terminal. Codex isn't allowed to run it.
 
-Invoke the skill explicitly with `$phase-cli` or let Codex auto-detect it from task context:
-
+```fish
+phase ai enable --harness codex
 ```
-You: $phase-cli list my secrets
-You: create a DATABASE_URL as config with value postgres://localhost:5432/mydb
-You: rotate the API_KEY as a sealed secret with random base64
-```
+
+It installs:
+
+- The `phase-cli` skill in `~/.agents/skills/phase-cli/`.
+- The `phase-ai-bootstrap` plugin, from a Phase-owned local marketplace in `~/.phase/ai/codex-marketplace/` that `phase ai enable` registers with the Codex CLI. It starts the proxy when Codex first calls Phase.
+
+It also creates the Phase AI CA and offers to trust it for your user (see [The Phase AI CA](/cli/ai#the-phase-ai-ca)), and on macOS and Linux offers to read this machine's model traffic with `phase up`.
+
+### 3. Start Codex
+
+Open the Codex CLI, run `/hooks`, and trust every hook from `phase-ai-bootstrap@phase-cli-local`. Then start a new task in Codex (the app or the CLI). Restart Codex only if it does not pick up Phase.
 
 ---
 
-## How it works
+## Using Connections
 
-The Phase CLI installs a **skill document** that teaches Codex how to use the Phase CLI. Codex runs Phase commands directly — no separate server or middleware.
+Ordinary commands keep your usual credentials. When you ask Codex to use Phase, it runs the command with `phase ai exec`, adding `--connection <connectionId>` when a service has several Connections:
 
-The skill is installed at `~/.agents/skills/phase-cli/SKILL.md`, which is the user-level skill directory scanned by Codex for all projects.
+```fish
+phase ai exec -- aws s3 ls
+```
+
+The plugin starts the Phase AI proxy the first time Codex calls Phase, and `phase ai exec` reuses it.
+
+<Note>
+In Codex's default sandbox, each Phase call needs Codex's network approval. To skip it, set `network_access = true` under `[sandbox_workspace_write]` in `~/.codex/config.toml`.
+</Note>
+
+```
+You: use Phase to list the S3 buckets in our dev AWS account
+You: use Phase to count yesterday's orders in the analytics database
+```
+
+When the Workflow has no Connection for what you asked, or a call needs a member's approval, Codex sends a request and shows you a link to it in the Phase Console. Approve it there; Codex carries on. See [Requests and approvals](/cli/ai#requests-and-approvals).
+
+When a member approves, changes or removes a Connection, Codex keeps running. `phase ai exec` always uses the Workflow's current Connections, so the next Phase command picks up the change.
 
 ---
 
-## Secret types and AI visibility
+## Reading Codex's model traffic
 
-| Type | AI visibility | Description |
-| ---- | ------------- | ----------- |
-| `config` | **Always visible** | Non-sensitive configuration (ports, hosts, flags) |
-| `secret` | Controlled by `phase ai enable` | Standard encrypted secrets |
-| `sealed` | **Never visible** | Write-only secrets (API keys, tokens, passwords) |
+Codex talks to `chatgpt.com` and `api.openai.com`. Phase reads that traffic, and replaces secret values in it, in either of two ways:
 
-<Warning>
-Sealed secret values are **never** exposed to AI agents regardless of configuration.
-</Warning>
+- **`phase up`** reads the model traffic of every Codex process on the machine. `phase ai enable` offers to turn it on. See [Read model traffic with `phase up`](/cli/ai#read-model-traffic-with-phase-up).
+- **`phase ai run -- codex`** starts Codex behind the proxy, which reads its model traffic. This works on Windows too. Codex has no per-command hook, so after a Connection changes, its commands pick up the change through `phase ai exec -- <command>`.
+
+The plugin's proxy alone does not read Codex's own model traffic. Without one of the two, secret values are not handed out to an Agent login. See [Leak protection](/cli/ai#leak-protection).
 
 ---
 
-## Security guardrails
+## Managing app secrets
 
-The Phase CLI enforces guardrails when it detects an AI agent:
+With an Agent login, Codex uses `phase secrets`, `phase run`, `phase apps list` and `phase init` for the apps and environments a member granted the Workflow:
 
-- `printenv`, `env`, `export`, `set`, `declare`, `compgen` are **blocked** inside `phase run`
-- `phase shell` is **blocked entirely** in AI mode
-- Sealed secret values are **always redacted** in output
-- `phase ai enable` / `phase ai disable` **must be run by the user** directly
+- `phase secrets list` and `get` show `secret` and `sealed` values as `[REDACTED]`; `config` values are shown.
+- `phase secrets export` and `phase run` hand out real values, for a file or a program, when Phase reads Codex's model traffic (`phase up`, or `phase ai run -- codex`). Otherwise they are refused.
+- Creating, updating and deleting secrets works where the access allows it. Codex sets a sensitive value only with `--random`, so it never appears in the conversation.
+- When access is missing or a call needs approval, the command prints a request; Codex sends it and shows you the link.
+
+```
+You: list the secret keys in staging for the backend app
+You: create STRIPE_WEBHOOK_SECRET as a sealed secret with a random value
+You: write the development secrets to .env
+```
+
+`phase shell` and dynamic secrets are not available to an Agent login. With your own login, `secret` and `sealed` values are shown as `[REDACTED]` to Codex, and `phase run` refuses commands that print the environment.
+
+---
+
+## Remote control
+
+Codex's remote control normally leaves a background service running, which would run outside the proxy. Stop it, then run remote control in the foreground behind the proxy:
+
+```fish
+codex remote-control stop
+phase ai run -- codex remote-control --no-daemon
+```
+
+If the plugin's proxy is in use by other sessions, `phase ai run` says so; add `--replace` to stop it and run here.
 
 ---
 
 ## Managing the integration
 
 ```fish
-# Update the skill (re-run after CLI upgrade)
-phase ai enable
+# Check setup, the proxy, the Workflow's Connections and leak protection
+phase ai status
+
+# Check the tunnel
+phase status
+
+# Refresh the skill and plugin after a CLI upgrade
+phase ai enable --harness codex
 
 # Remove the integration
 phase ai disable
 
-# View the skill document
+# Print the Phase skill, or one of the guides
 phase ai skill
+phase ai guide
 ```
+
+---
+
+## Troubleshooting
+
+### Codex doesn't know about Phase
+
+Check that the skill is installed:
+
+```fish
+ls ~/.agents/skills/phase-cli/SKILL.md
+```
+
+If it's missing, run `phase ai enable --harness codex` and restart Codex.
+
+### Phase-managed commands fail
+
+Run `phase ai status` and check the `Proxy` and `Connections` lines. A Connection must be `ready`. When Codex reports a Phase error, it quotes the `X-Phase-Event-Id` from the response, which you can look up in the Phase Console.
+
+### Secret values are refused
+
+`Phase is not reading this session's model traffic, so no secret values were handed out` means nothing reads Codex's model traffic. Run `phase up`, or start Codex with `phase ai run -- codex`. Connections keep working meanwhile.
+
+### Certificate errors
+
+Codex reads the Phase AI CA once, when it starts. If `phase ai enable` or `phase up` says the CA was renewed, restart Codex.
+
+### `phase` can't find its login inside Codex
+
+The Phase CLI keeps its login in your system keystore, which Codex's sandbox can block. If a Phase command run by Codex says the token is not found, approve running that command outside the sandbox.
+
+### Authentication errors
+
+Check who you're logged in as:
+
+```fish
+phase users whoami
+```
+
+Log in again with `phase auth --mode token` for an Agent token, or `phase auth` for your own account.
