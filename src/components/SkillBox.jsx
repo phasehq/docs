@@ -113,7 +113,21 @@ export function SkillBox({ skill, triggerPhrase, prompt }) {
       <div className="group relative">
         {prompt ? (
           <p className="p-4 pr-24 font-mono text-xs leading-5 text-zinc-300">
-            {prompt}
+            {prompt.split(/(https?:\/\/\S+)/).map((part, i) =>
+              i % 2 ? (
+                <a
+                  key={i}
+                  href={part}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-emerald-400 underline decoration-emerald-400/30 underline-offset-2 transition-colors hover:text-emerald-300 hover:decoration-emerald-300"
+                >
+                  {part}
+                </a>
+              ) : (
+                part
+              )
+            )}
           </p>
         ) : (
           <pre className="overflow-x-auto p-4 text-xs text-white">
