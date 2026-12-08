@@ -59,15 +59,17 @@ const agents = [
   { name: 'GitHub Copilot', icon: CopilotIcon, href: 'https://github.com/features/copilot' },
 ]
 
-export function SkillBox({ skill, triggerPhrase }) {
+export function SkillBox({ skill, triggerPhrase, prompt }) {
   const [copyCount, setCopyCount] = useState(0)
   const copied = copyCount > 0
 
-  const command = skill
-    ? `npx skills add phasehq/ai -s ${skill}`
-    : 'npx skills add phasehq/ai'
+  const command = prompt
+    ? prompt
+    : skill
+      ? `npx skills add phasehq/ai -s ${skill}`
+      : 'npx skills add phasehq/ai'
 
-  const headerLabel = skill || 'phasehq/ai'
+  const headerLabel = prompt ? null : skill || 'phasehq/ai'
 
   const handleCopy = () => {
     navigator.clipboard.writeText(command).then(() => {
@@ -82,10 +84,14 @@ export function SkillBox({ skill, triggerPhrase }) {
       <div className="flex min-h-[calc(theme(spacing.12)+1px)] items-center justify-between gap-x-4 border-b border-emerald-500/20 bg-zinc-800 px-4 dark:border-emerald-500/20 dark:bg-emerald-500/[0.03]">
         <div className="flex items-center gap-2">
           <h3 className="text-xs font-semibold text-emerald-400">
-            AI Deployment Skill
+            {prompt ? 'AI Deployment Prompt' : 'AI Deployment Skill'}
           </h3>
-          <span className="h-0.5 w-0.5 rounded-full bg-emerald-500/50" />
-          <span className="font-mono text-xs text-zinc-400">{headerLabel}</span>
+          {headerLabel && (
+            <>
+              <span className="h-0.5 w-0.5 rounded-full bg-emerald-500/50" />
+              <span className="font-mono text-xs text-zinc-400">{headerLabel}</span>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-0.5">
           {agents.map((agent) => (
@@ -105,12 +111,32 @@ export function SkillBox({ skill, triggerPhrase }) {
 
       {/* Body */}
       <div className="group relative">
-        <pre className="overflow-x-auto p-4 text-xs text-white">
-          <code>
-            <span className="text-emerald-400">$</span>{' '}
-            <span className="text-zinc-300">{command}</span>
-          </code>
-        </pre>
+        {prompt ? (
+          <p className="p-4 pr-24 font-mono text-xs leading-5 text-zinc-300">
+            {prompt.split(/(https?:\/\/\S+)/).map((part, i) =>
+              i % 2 ? (
+                <a
+                  key={i}
+                  href={part}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-emerald-400 underline decoration-emerald-400/30 underline-offset-2 transition-colors hover:text-emerald-300 hover:decoration-emerald-300"
+                >
+                  {part}
+                </a>
+              ) : (
+                part
+              )
+            )}
+          </p>
+        ) : (
+          <pre className="overflow-x-auto p-4 text-xs text-white">
+            <code>
+              <span className="text-emerald-400">$</span>{' '}
+              <span className="text-zinc-300">{command}</span>
+            </code>
+          </pre>
+        )}
         <div
           className={clsx(
             'absolute right-4 top-3.5 backdrop-blur transition',
