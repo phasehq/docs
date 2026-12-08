@@ -134,28 +134,28 @@ mkdir -p phase-tailscale/nginx phase-tailscale/tailscale && cd phase-tailscale
 **.env** template:
 
 ```fish
-wget -O .env https://raw.githubusercontent.com/phasehq/console/main/.env.example
+wget -O .env https://raw.githubusercontent.com/phasehq/phase/main/.env.example
 ```
 
 **Docker Compose** template:
 
-You can review the Tailscale docker compose configuration 👉 [here](https://github.com/phasehq/console/blob/main/tailscale-docker-compose.yml).
+You can review the Tailscale docker compose configuration 👉 [here](https://github.com/phasehq/phase/blob/main/tailscale-docker-compose.yml).
 
 ```fish
-wget -O docker-compose.yml https://raw.githubusercontent.com/phasehq/console/main/tailscale-docker-compose.yml
+wget -O docker-compose.yml https://raw.githubusercontent.com/phasehq/phase/main/tailscale-docker-compose.yml
 ```
 
 **Nginx Dockerfile & config**:
 
 ```fish
-wget -O ./nginx/Dockerfile https://raw.githubusercontent.com/phasehq/console/main/nginx/Dockerfile && \
-wget -O ./tailscale/nginx.conf https://raw.githubusercontent.com/phasehq/console/main/tailscale/nginx.conf
+wget -O ./nginx/Dockerfile https://raw.githubusercontent.com/phasehq/phase/main/nginx/Dockerfile && \
+wget -O ./tailscale/nginx.conf https://raw.githubusercontent.com/phasehq/phase/main/tailscale/nginx.conf
 ```
 
 **Tailscale Serve config** — terminates TLS for your tailnet with a valid certificate and proxies to nginx:
 
 ```fish
-wget -O ./tailscale/serve.json https://raw.githubusercontent.com/phasehq/console/main/tailscale/serve.json
+wget -O ./tailscale/serve.json https://raw.githubusercontent.com/phasehq/phase/main/tailscale/serve.json
 ```
 
 ## 3. Update your configuration

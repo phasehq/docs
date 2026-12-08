@@ -60,27 +60,27 @@ docker ps
 **.env** template:
 
 ```fish
-wget -O .env https://raw.githubusercontent.com/phasehq/console/main/.env.example
+wget -O .env https://raw.githubusercontent.com/phasehq/phase/main/.env.example
 ```
 
 **Docker Compose** template:
 
-You can review the docker compose configuration 👉 [here](https://github.com/phasehq/console/blob/main/docker-compose.yml).
+You can review the docker compose configuration 👉 [here](https://github.com/phasehq/phase/blob/main/docker-compose.yml).
 
 ```fish
-wget -O docker-compose.yml https://raw.githubusercontent.com/phasehq/console/main/docker-compose.yml
+wget -O docker-compose.yml https://raw.githubusercontent.com/phasehq/phase/main/docker-compose.yml
 ```
 
 **Nginx config**:
 
 ```fish
-mkdir nginx && wget -O ./nginx/default.conf https://raw.githubusercontent.com/phasehq/console/main/nginx/default.conf
+mkdir nginx && wget -O ./nginx/default.conf https://raw.githubusercontent.com/phasehq/phase/main/nginx/default.conf
 ```
 
 **Nginx Dockerfile**:
 
 ```fish
-wget -O ./nginx/Dockerfile https://raw.githubusercontent.com/phasehq/console/main/nginx/Dockerfile
+wget -O ./nginx/Dockerfile https://raw.githubusercontent.com/phasehq/phase/main/nginx/Dockerfile
 ```
 
 ## 3. Update your configuration
@@ -117,7 +117,7 @@ Your Phase Console deployment will be accessible at `https://<your-host-ip-addre
 
 ## Upgrade
 
-Check the [release notes](https://github.com/phasehq/console/releases) for anything you need to do before upgrading, and back up your database. See [Database Migrations when Upgrading Phase](/self-hosting/maintenance#database-migrations-when-upgrading-phase) for details.
+Check the [release notes](https://github.com/phasehq/phase/releases) for anything you need to do before upgrading, and back up your database. See [Database Migrations when Upgrading Phase](/self-hosting/maintenance#database-migrations-when-upgrading-phase) for details.
 
 To upgrade Phase and the bundled Nginx reverse proxy, run:
 
