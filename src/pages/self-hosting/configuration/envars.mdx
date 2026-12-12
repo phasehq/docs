@@ -1156,6 +1156,15 @@ These variables are not required if using the suggested [docker-compose template
 
     Referenced by the [`worker`](https://hub.docker.com/r/phasehq/backend) container.
   </Property>
+  <Property name="SECRET_READ_LOG_PARTITIONING" type="boolean (Optional)">
+    Whether secret reads are logged in the partitioned read log, one event per fetch. Defaults to `true`.
+
+    Set to `false` to log reads as earlier versions did, one event per secret returned, and to stop Phase creating or dropping partitions. Do this while the database is replicated logically, for example during a major PostgreSQL version upgrade done that way: logical replication does not carry new partitions to the replica. Restart the `backend` and `worker` containers with it set to `false` before the replication starts, and set it back to `true` afterwards.
+
+    App logs and [Log Streams](/console/logstreams) show reads logged either way, and [`purge_app_logs`](/self-hosting/maintenance) removes both.
+
+    Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) and [`worker`](https://hub.docker.com/r/phasehq/backend) containers.
+  </Property>
   <Property name="RATE_LIMIT_DEFAULT" type="string">
     Rate limit for API requests.
     Example: `100/minute`. Rate limits can be specified over a period of second, minute, hour or day. The period must be specified after the / separator using s, m, h or d, respectively. For increased clarity, extended units such as second, minute, hour, day or even abbreviations like sec, min, hr are allowed, as only the first character is relevant to identify the rate. 
