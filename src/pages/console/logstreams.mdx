@@ -68,8 +68,9 @@ The example below is shown as it lands in **Datadog**: the `usr`, `network`, `ht
 To pivot from an exported secret event back to Phase, copy the `phase.secret.id`, or any id in `phase.secrets.ids`, and paste it into the Console&apos;s global search (⌘K) — it resolves directly to the secret&apos;s app, environment and path. A read&apos;s `event.id` is the **Event ID** the Console shows for that fetch in the app&apos;s **Logs** tab.
 
 <Note>
-  A read is occasionally exported as one event per secret, with a
-  `phase.secret` block like the other secret events, if a fetch could not be
+  A read is exported as one event per secret, with a `phase.secret` block
+  like the other secret events, when the instance has
+  `SECRET_READ_LOG_PARTITIONING` set to `false`, or if a fetch could not be
   logged as one event. Both forms have `event.type` set to `read`.
 </Note>
 
