@@ -69,9 +69,8 @@ To pivot from an exported secret event back to Phase, copy the `phase.secret.id`
 
 <Note>
   A read is occasionally exported as one event per secret, with a
-  `phase.secret` block like the other secret events: when the instance has
-  `SECRET_READ_LOG_ENABLED` set to `false`, or as a fallback if a fetch could
-  not be logged as one event. Both forms have `event.type` set to `read`.
+  `phase.secret` block like the other secret events, if a fetch could not be
+  logged as one event. Both forms have `event.type` set to `read`.
 </Note>
 
 ## Delivery guarantees
