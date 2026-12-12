@@ -33,13 +33,13 @@ Log Streams continuously ship organisation audit logs and secret events from Pha
 
 - **Organisation audit events**: organisation-level activity — apps, environments, members, roles, service accounts, tokens, network policies and teams.
 - **Secret events**: create, update and delete events for secrets across all apps.
-- **Secret reads**: one event for each fetch of secrets, however many secrets it returned.
+- **Secret reads**: one event for each fetch of secrets, however many secrets it returned. Every read is exported from this source; Secret events carries none.
 
 ## Exported events
 
 Every event is a structured JSON envelope (`schema_version: 1`) aligned with OpenTelemetry semantic conventions. `event.category` is `secrets` or `org_audit`; `event.type` is one of `create`, `read`, `update`, `delete` or `access`. The `actor` block identifies who acted (a `user`, `service_account` with its token, `service_token` for historical events from a legacy service token, or `phase` for system actions), and `phase.description` carries a human-readable summary of every event.
 
-Secret events carry a `phase.secret` block (id, path, version, type — never the name or value). A read is one event per fetch: it carries a `phase.secrets` block with the `count` of secrets the fetch returned and their `ids`. The list is cut at 1,000 ids, with `truncated` set to `true` when it is; the count is always exact. Organisation audit events instead carry a `phase.resource` block with a readable `type` slug (e.g. `app`, `environment`, `member`, `invite`, `role`, `service_account_token`, `rotating_secret`, `network_access_policy`, `log_stream`), the resource `id` and `metadata`, plus `old_values` / `new_values` for changes.
+Secret events carry a `phase.secret` block (id, path, version, type — never the name or value). A read is one event per fetch: it carries a `phase.secrets` block with the `count` of secrets the fetch returned, their `ids`, and the version read of each in `versions`, in the same order. The lists are cut at 1,000 secrets, with `truncated` set to `true` when they are; the count is always exact. Organisation audit events instead carry a `phase.resource` block with a readable `type` slug (e.g. `app`, `environment`, `member`, `invite`, `role`, `service_account_token`, `rotating_secret`, `network_access_policy`, `log_stream`), the resource `id` and `metadata`, plus `old_values` / `new_values` for changes.
 
 The example below is shown as it lands in **Datadog**: the `usr`, `network`, `http`, `ddsource`, `service` and `ddtags` fields are Datadog standard-attribute remappings of the neutral envelope&apos;s `user`, `client` and `user_agent` blocks, added by the Datadog adapter at delivery time.
 
@@ -56,7 +56,7 @@ The example below is shown as it lands in **Datadog**: the `usr`, `network`, `ht
     "organisation": { "id": "…", "name": "acme" },
     "app": { "id": "…", "name": "backend" },
     "environment": { "id": "…", "name": "Production", "type": "PROD" },
-    "secrets": { "count": 3, "ids": ["…", "…", "…"], "truncated": false },
+    "secrets": { "count": 3, "ids": ["…", "…", "…"], "versions": [4, 1, 7], "truncated": false },
     "description": "3 secrets read in backend / Production by ci-deploy"
   },
   "ddsource": "phase",
@@ -68,8 +68,8 @@ The example below is shown as it lands in **Datadog**: the `usr`, `network`, `ht
 To pivot from an exported secret event back to Phase, copy the `phase.secret.id`, or any id in `phase.secrets.ids`, and paste it into the Console&apos;s global search (⌘K) — it resolves directly to the secret&apos;s app, environment and path. A read&apos;s `event.id` is the **Event ID** the Console shows for that fetch in the app&apos;s **Logs** tab.
 
 <Note>
-  A read is exported as one event per secret, with a `phase.secret` block
-  like the other secret events, when the instance has
+  The Secret reads source exports a read as one event per secret, with a
+  `phase.secret` block like the other secret events, when the instance has
   `SECRET_READ_LOG_PARTITIONING` set to `false`, or if a fetch could not be
   logged as one event. Both forms have `event.type` set to `read`.
 </Note>
@@ -219,6 +219,7 @@ Events will appear in the Datadog **Log Explorer** under `source:phase` within a
         "861456fc-2b80-422f-9221-a9114584e92d", // 👈 You can look these up in Phase Global Search
         "c1f0a1de-7a35-4b1e-9d0b-2f6e6a0f3b52"
       ],
+      "versions": [3, 1], // 👈 The version of each secret that was read
       "truncated": false
     }
   },

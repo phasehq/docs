@@ -1157,7 +1157,7 @@ These variables are not required if using the suggested [docker-compose template
     Referenced by the [`worker`](https://hub.docker.com/r/phasehq/backend) container.
   </Property>
   <Property name="SECRET_READ_LOG_PARTITIONING" type="boolean (Optional)">
-    Whether secret reads are logged in the partitioned read log, one event per fetch. Defaults to `true`.
+    Whether secret reads are logged in the partitioned read log, one event per fetch. Defaults to `true`. Phase does not start with a value other than `true` or `false`.
 
     Set to `false` to log reads as earlier versions did, one event per secret returned, and to stop Phase creating or dropping partitions. Do this while the database is replicated logically, for example during a major PostgreSQL version upgrade done that way: logical replication does not carry new partitions to the replica. Restart the `backend` and `worker` containers with it set to `false` before the replication starts, and set it back to `true` afterwards.
 
