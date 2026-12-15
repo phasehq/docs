@@ -230,6 +230,8 @@ export const navigation = [
       { title: 'Install', href: '/cli/install' },
       { title: 'Quickstart', href: '/cli/usage' },
       { title: 'Commands', href: '/cli/commands' },
+      { title: 'Phase AI', href: '/cli/ai' },
+      { title: 'Phase AI control API', href: '/cli/ai/control-api' },
     ],
   },
   {
@@ -308,7 +310,7 @@ export const navigation = [
         href: '/integrations/agents/claude-code',
       },
       {
-        title: 'Cursor',
+        title: 'Grok Build',
         href: '/integrations/agents/cursor',
       },
       {
