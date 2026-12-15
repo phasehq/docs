@@ -126,13 +126,15 @@ phase auth --token-type agent --token-name ci-prod-api --token-lifetime 30d
 
 How it stays secure:
 
-- **The token is encrypted to this login.** Each login makes its own key pair (X-Wing: ML-KEM-768 with X25519, post-quantum). The browser encrypts the new token to that key, so the Phase Console only passes on a blob it can't read. The link carries a hash of the key, and the verification code is made from it.
+- **The token is encrypted to this login.** Each login makes its own key pair (X-Wing: ML-KEM-768 with X25519, post-quantum). The browser encrypts the new token to that key, so the Phase Console only passes on a blob it can't read. The link carries a hash of the key, and the verification code is made from it. The token is also sealed for the Console's own hostname, so a host that only passes your login on to the real Console never gets a token it can use.
 - **The token can be pinned to this device.** The first login makes a device key: in the Secure Enclave on a Mac, otherwise a P-256 key in your system keystore. When the approval page's "Pin this token to this device (DPoP)" is ticked, which it is by default, every request with the token must be signed by that key. A copy of the token is refused anywhere else.
 - **Offline access is chosen at approval.** The token's key share is stored for [offline mode](#offline-mode) only when "Enable offline access" is ticked. Agent tokens can't be used offline.
 
-A command started by an AI tool, or with no terminal, asks nothing: it logs in to Phase Cloud unless `PHASE_HOST` is set, and prints the link and code for the person to approve.
+A command started by an AI tool, or with no terminal, asks nothing. It logs in to the Console of your saved login when that is self-hosted, otherwise to Phase Cloud, unless `PHASE_HOST` is set, and prints the link and code for the person to approve. A login an AI tool starts asks for an Agent token unless `--token-type` says otherwise; whoever approves can still pick another kind, and the CLI then says so.
 
-Against an older Phase instance the CLI says so and falls back to the earlier browser login, which makes a Personal Access Token that never expires and ignores `--token-type` and `--token-lifetime`.
+The token is kept in your system keystore. On a machine without one, the CLI says so before it prints a link; rerun with `--insecure-storage` to keep the token in the Phase config file. Pressing Ctrl+C while the CLI waits cancels the login request, so it can no longer be approved.
+
+Against an older Phase instance the CLI says so and falls back to the earlier browser login, which makes a Personal Access Token that never expires. `--token-type agent`, `--token-type service-account` and `--token-lifetime` cannot be used with it, and the CLI stops and says so.
 
 If you are already authenticated, it will display your email address and provide instructions for switching accounts.
 
