@@ -45,13 +45,15 @@ In Grok Build, Phase does not read model traffic, so under an Agent login comman
 
 Phase AI needs a login that names a Workflow. There are two ways to get one.
 
-**With an Agent token** (recommended). Create a token for the Agent in the Phase Console, then log in with it:
+**As an Agent** (recommended). Log in through the browser and choose an Agent token on the approval page:
 
 ```fish
-phase auth --mode token
+phase auth --token-type agent --token-lifetime 30d
 ```
 
-Paste the token when prompted. It starts with `pss_agent:`. The token is stored in your system keystore, and the Workflow comes from the token itself.
+Open the link it prints, check that the verification code matches, pick the Agent and its Workflow, and approve. Your AI tool can run this itself and show you the link and code; you approve in your browser. See [`auth`](/cli/commands#auth) for what the login does.
+
+If you already have an Agent token from the Phase Console, log in with `phase auth --mode token` and paste it instead. It starts with `pss_agent:`. Either way the token is stored in your system keystore, and the Workflow comes from the token itself.
 
 ```text
 ✅ AI Agent authentication successful: release-bot / Default (acme). This login can use phase ai, and phase secrets, phase run, phase apps list and phase init for the apps its Workflow has access to.
@@ -63,7 +65,7 @@ An Agent login can use `phase ai`, `phase up`, and `phase secrets`, `phase run`,
 
 ### 2. Enable Phase AI for your tool
 
-Run this yourself, in your own terminal. AI tools are not allowed to run it.
+You can run it yourself, or let your AI tool run it: started by an AI tool, it sets up that tool without asking anything and ends by saying what the tool does next and what only you can do. `phase ai disable` and `phase down` are for a person only, and are refused to an AI tool.
 
 ```fish
 phase ai enable --harness claude-code

@@ -101,20 +101,40 @@ For more details, see [Environment Variables](commands#environment-variables).
 
 ### Auth Methods:
 
-1. **Webauth (Default)**: This automated method opens the Phase Console in your default browser for authentication. You'll simply enter your `sudo` password to authenticate the CLI seamlessly. For Self-Hosted instances, you'll be prompted to enter the host URL.
+1. **Webauth (Default)**: Log in by approving the login in the Phase Console in a browser. For Self-Hosted instances, you'll be prompted to enter the host URL, or set `PHASE_HOST`.
 
-Note that during this process, an ephemeral X25519 keypair is generated and a crypto sealed box is used for enhanced security and no tokens or private keys are exchanged in plain text.
+`phase auth` prints a link, a verification code and a line about this device, then waits until the login is approved, denied or expires. Nothing listens on your machine, so you can open the link on any device: your laptop's browser while the CLI runs in a container, on a server over SSH, or in CI. Press `Enter` to open the link in this machine's browser instead.
 
-
-Example:
-
-```bash
+```text
 » phase auth
-? Choose your Phase instance type: ☁️ Phase Cloud
-Please authenticate via the Phase Console: https://console.phase.dev/webauth/OTM3MC00ZWViYmI1MGVlMTU3ZTliOWZk...
+Approve this login in your browser:
+
+  https://console.phase.dev/webauth/v2/...
+
+Verification code: 20F9-A7C3
+Device: Janes-MacBook-Pro (MacBook Pro, Apple M1 Pro, macOS 26.2), DPoP available ✅
+
+Press Enter to open the link here, or open it on any device.
+✅ Authentication successful.
 ```
 
-This opens the Phase Console in a new tab. Enter your `sudo` password when prompted. The CLI securely receives your credentials via encrypted POST requests to finalize authentication. If you are already authenticated, it will display your email address and provide instructions for switching accounts.
+Check that the verification code on the approval page matches the one in your terminal before you approve. On the approval page you choose the kind of token (Personal Access Token, Service Account token or Agent token), its name and its lifetime. Flags can preset these:
+
+```fish
+phase auth --token-type agent --token-name ci-prod-api --token-lifetime 30d
+```
+
+How it stays secure:
+
+- **The token is encrypted to this login.** Each login makes its own key pair (X-Wing: ML-KEM-768 with X25519, post-quantum). The browser encrypts the new token to that key, so the Phase Console only passes on a blob it can't read. The link carries a hash of the key, and the verification code is made from it.
+- **The token can be pinned to this device.** The first login makes a device key: in the Secure Enclave on a Mac, otherwise a P-256 key in your system keystore. When the approval page's "Pin this token to this device (DPoP)" is ticked, which it is by default, every request with the token must be signed by that key. A copy of the token is refused anywhere else.
+- **Offline access is chosen at approval.** The token's key share is stored for [offline mode](#offline-mode) only when "Enable offline access" is ticked. Agent tokens can't be used offline.
+
+A command started by an AI tool, or with no terminal, asks nothing: it logs in to Phase Cloud unless `PHASE_HOST` is set, and prints the link and code for the person to approve.
+
+Against an older Phase instance the CLI says so and falls back to the earlier browser login, which makes a Personal Access Token that never expires and ignores `--token-type` and `--token-lifetime`.
+
+If you are already authenticated, it will display your email address and provide instructions for switching accounts.
 
 
 2. **Token**: This allows you to authenticate to Phase directly using a Personal Access Token (PAT), a Service Account Token, or an Agent token that you may have manually created in the Phase Console.
@@ -207,6 +227,9 @@ Examples:
 #### Auth Options Summary
 
 - `mode`: Choose the mode of authentication (`token`, `webauth`, `aws-iam`, `azure`). Default: `webauth`
+- `token-type` (Optional, webauth only): The kind of token to ask for: `personal`, `service-account` or `agent`. By default you choose on the approval page.
+- `token-name` (Optional, webauth only): Name for the new token, at most 64 characters. Default: `username@hostname`.
+- `token-lifetime` (Optional, webauth only): Lifetime to ask for, such as `12h`, `30d` or `2w` (units `s`, `m`, `h`, `d`, `w`; 1 minute to 10 years). By default you choose on the approval page, where it can also be changed before you approve.
 - `service-account-id` (Required for external identities): Bind external identity to a Phase Service Account.
 - `ttl` (Optional): Only applicable when using external identities for authentication. TTL in seconds for the issued token.
 - `no-store` (Optional): Only applicable when using external identities for authentication. Print the authentication token response to STDOUT without storing credentials.
@@ -1535,7 +1558,7 @@ To use offline mode with a service account, authenticate first:
 
 ### Wrapped key share
 
-Offline decryption requires a wrapped key share, which is stored locally after authentication. If you authenticated before this feature was available, simply re-run `phase auth` to store it.
+Offline decryption requires a wrapped key share, which is stored locally after authentication. With the browser login it is stored only when "Enable offline access" was ticked on the approval page; otherwise `PHASE_OFFLINE=1` says `Offline access is not enabled for this token.` If you authenticated before this feature was available, simply re-run `phase auth` to store it.
 
 ---
 

@@ -31,17 +31,19 @@ Egress leak protection is not supported in Grok Build. Grok Build sends conversa
 
 ### 1. Log in
 
-Log in with an Agent token for the Agent, created in the Phase Console:
+Log in as the Agent, approving the login in your browser:
 
 ```fish
-phase auth --mode token
+phase auth --token-type agent --token-lifetime 30d
 ```
+
+Open the link it prints, check that the verification code matches, choose the Agent and its Workflow, and approve. To use an Agent token you already have, run `phase auth --mode token` and paste it instead.
 
 To use Connections with your own login instead, set the Workflow in the next step with `--workflow <workflowId>`.
 
 ### 2. Enable Phase for Grok Build
 
-Run this yourself, in your own terminal. Grok Build isn't allowed to run it. The harness ID is still `cursor`.
+You can run it yourself, or let Grok Build run it for itself. `phase ai disable` and `phase down` are for a person only. The harness ID is still `cursor`.
 
 ```fish
 phase ai enable --harness cursor
@@ -150,4 +152,4 @@ Check who you're logged in as:
 phase users whoami
 ```
 
-Log in again with `phase auth --mode token` for an Agent token, or `phase auth` for your own account.
+Log in again with `phase auth --token-type agent` for an Agent, or `phase auth` for your own account.
