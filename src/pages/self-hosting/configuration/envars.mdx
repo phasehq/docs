@@ -1123,6 +1123,10 @@ These variables are not required if using the suggested [docker-compose template
 
     The first entry is the Console's canonical URL: it is used in email links, and passkeys and hardware security keys for [two-factor authentication](/access-control/authentication/mfa) are bound to its domain. Keep your Console's URL first: changing its host makes existing passkeys stop working.
 
+    The `approvalUrl` that the [Phase AI control API](/cli/ai/control-api) returns for an Agent's pending [Change Request](/console/agents/change-requests) begins with the first entry. It is the Console link where a member reviews the request.
+
+    A [CLI login](/access-control/authentication/cli-login) is encrypted for the hostname of the page where it is approved. If your Console has more than one hostname, open the login link with the hostname the CLI printed.
+
     Example: `https://[**YOUR_DOMAIN**]`
 
     Required by the [`backend`](https://hub.docker.com/r/phasehq/backend) and [`worker`](https://hub.docker.com/r/phasehq/backend) containers.
@@ -1133,6 +1137,15 @@ These variables are not required if using the suggested [docker-compose template
     Example: `[**YOUR_DOMAIN**]` (example.com)
 
     Required by the [`backend`](https://hub.docker.com/r/phasehq/backend) and [`worker`](https://hub.docker.com/r/phasehq/backend) containers.
+  </Property>
+  <Property name="WEBAUTH_MAX_OPENS_PER_MINUTE" type="number (Optional)">
+    The most [CLI login](/access-control/authentication/cli-login) requests that the whole instance accepts in a minute, from all callers together. Defaults to `1200`.
+
+    Login requests are opened without credentials and kept in Redis or Valkey for 10 minutes, so this caps the memory they can use. Each client address can also open at most 60 requests a minute. That limit is fixed.
+
+    Must be a whole number, `1` or more; an empty value uses the default. With any other value, the containers that run the backend image (the backend, the worker and the migrations job) do not start.
+
+    Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) container.
   </Property>
   <Property name="SESSION_LIFETIME_HOURS" type="number (Optional)">
     How long a session lasts after sign-in, in hours. The time is counted from sign-in and activity does not extend it. When it ends, the user is asked to sign in again. Defaults to `24`.

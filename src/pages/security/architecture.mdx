@@ -12,7 +12,7 @@ Phase is built on an end-to-end encryption architecture used to derive encryptio
 
 Here we provide a detailed description of all the pieces of this architecture, including the processes used to generate root secrets, derive encryption keys, encrypt data, and cryptographically grant or revoke access to secrets. {{ className: 'lead' }}
 
-Phase uses [libsodium](https://doc.libsodium.org/) for all primitive cryptographic operations including encryption, decryption, signatures, hashing and more. {{ className: 'lead' }}
+Phase uses [libsodium](https://doc.libsodium.org/) for all primitive cryptographic operations including encryption, decryption, signatures, hashing and more. There are a few exceptions. For example, the backend verifies the P-256 signatures of [device-bound tokens](#device-bound-tokens) with the Python `cryptography` library, and the signatures of passkeys and hardware security keys for [two-factor authentication](/access-control/authentication/mfa) with a WebAuthn library. {{ className: 'lead' }}
 
 <DocActions /> 
 
@@ -183,7 +183,7 @@ Putting together the understanding of environment keys, access provisioning and 
 
 ## Tokens
 
-Tokens allow programmatic access to resources such as environments and secrets via the [Phase CLI](/cli), [API](/public-api), [SDKs](/sdks) or [Kubernetes Operator](/integrations/platforms/kubernetes). Tokens facilitate authentication to these resources, and some additionally contain the keys required to encrypt and decrypt secrets.
+Tokens allow programmatic access to resources such as environments and secrets via the [Phase CLI](/cli), [API](/public-api), [SDKs](/sdks) or [Kubernetes Operator](/integrations/platforms/kubernetes). Tokens facilitate authentication to these resources, and some additionally contain the keys required to encrypt and decrypt secrets. Phase has three kinds: personal access tokens, service account tokens and [Agent tokens](#agent-tokens). Any of them can be [bound to a device](#device-bound-tokens) when it is made through a [CLI login](#cli-login).
 
 ### Personal Access Tokens (PATs)
 
@@ -235,6 +235,71 @@ When a service account token is invoked, the service account's private key is re
   - Reconstruct the service account's private key <MathSymbol>k<sub>sa</sub><sup>kx</sup></MathSymbol> from <MathSymbol>s<sub>0</sub></MathSymbol> and <MathSymbol>s<sub>1</sub></MathSymbol>
 
 The private key is used to unwrap the *Environment Seed*, which in turn can be used to derive the Environment keys and decrypt secrets. See [environment access provisioning](#environment-access-provisioning) for details.
+
+### Agent tokens
+
+Agent tokens are used by [Phase AI](/cli/ai) in the Phase CLI to act as an [Agent](/console/agents) in one of its Workflows. A token is tied to one Workflow. It can use only the Phase AI runtime for that Workflow, and the secrets of Apps whose Connections are granted to that Workflow.
+
+Each Agent has its own keys, made on the server when the Agent is created: a random Ed25519 key pair, from which an X25519 key-exchange key pair (<MathSymbol>K<sub>agent</sub><sup>kx</sup></MathSymbol>, <MathSymbol>k<sub>agent</sub><sup>kx</sup></MathSymbol>) is derived. The keyring is wrapped with the server's public key, as for a service account with server-side key management.
+
+Agent tokens are always made on the server, as [service account tokens](#service-account-tokens) are with server-side key management, except that the server keeps only a digest of the *Token ID*:
+
+- A random 32-byte *Token ID* and a random 32-byte *Wrapping key* <MathSymbol>K<sub>wrapping</sub></MathSymbol> are generated
+- The Agent's private key <MathSymbol>k<sub>agent</sub><sup>kx</sup></MathSymbol> is split into 2 shares: <MathSymbol>s<sub>0</sub></MathSymbol> and <MathSymbol>s<sub>1</sub></MathSymbol>
+- <MathSymbol>s<sub>1</sub></MathSymbol> is encrypted with <MathSymbol>K<sub>wrapping</sub></MathSymbol> to compute a wrapped share <MathSymbol>s<sub>1</sub><sup>wrapped</sup></MathSymbol>
+- The server stores the token's Workflow, the public key <MathSymbol>K<sub>agent</sub><sup>kx</sup></MathSymbol>, <MathSymbol>s<sub>1</sub><sup>wrapped</sup></MathSymbol> and a BLAKE2b-256 digest of the *Token ID*. It does not store the *Token ID* itself.
+- The token string has the format: `pss_agent:v1:`<MathSymbol>TokenId</MathSymbol>:<MathSymbol>K<sub>agent</sub><sup>kx</sup></MathSymbol>:<MathSymbol>s<sub>0</sub></MathSymbol>:<MathSymbol>K<sub>wrapping</sub></MathSymbol>
+
+The server returns the token string once. A client authenticates with `Authorization: Bearer Agent <Token ID>`. The server finds the token by the digest and, on every use, checks that the token has not expired, the Agent is active, the Workflow exists, and the member who made the token can still run that Workflow.
+
+### Device-bound tokens
+
+A token made through a [CLI login](#cli-login) can be bound to a device. The Console calls this pinning: **Pin this token to this device (DPoP)** on the approval page, and **Pinned to** and the device name in token lists. The device holds a P-256 key pair that the Phase CLI keeps on one machine: in the Secure Enclave on a Mac, a software key elsewhere.
+
+When the CLI opens a login request with a device key, the key signs (ECDSA P-256 with SHA-256) these lines, joined with newlines: `phase-webauth-device-v2`, the request's one-time public key in lowercase hex, the time in Unix seconds, the key kind, the machine's kind, OS, OS version, model and chip, and the device name. The backend verifies the signature and refuses a time more than 5 minutes from its own clock. The signature covers the request's one-time public key, so it cannot be replayed for another login request.
+
+If the member pins the token at approval, the backend records the device for the organisation, one record per organisation and device public key, and links the new token to it in the same transaction. Only the public key is checked: the device's name and other details are what the CLI reports.
+
+Every request with a bound token must then carry a proof in the `DPoP` header, shaped after [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449): a compact JWS with the header `{"typ": "dpop+jwt", "alg": "ES256", "jwk": <device public key>}` and the claims `jti`, `htm`, `htu`, `iat` and `ath`. As soon as the token is found, before anything else is looked up for it, the backend checks that:
+
+- the `jwk` is the stored device key, and the signature verifies against the stored key
+- `htm` is the request's method, and the path of `htu` is the request's path
+- `iat` is within 120 seconds of the server's time
+- `ath` is the base64url SHA-256 hash of the token value in the `Authorization` header
+- `jti` is 16 to 128 characters long and has not been used with this device key in the last 300 seconds
+
+A request that fails any check gets HTTP 401 with the challenge `WWW-Authenticate: DPoP error="invalid_dpop_proof"`. A copy of a bound token is useless without the device key. The binding cannot be changed: to remove it, delete the token.
+
+---
+
+## CLI login
+
+The [CLI login](/access-control/authentication/cli-login) hands a new token from the Console to the Phase CLI through the backend. The browser seals the token to a key that only the CLI holds, so the backend relays a value it cannot read. A token made on the server, such as an Agent token, passes through the backend once when it is made, as it does outside a CLI login. {{ className: 'lead' }}
+
+### Opening a login request
+
+- For each login, the CLI makes a one-time [X-Wing](/security/cryptography#key-encapsulation-x-wing) key pair (<MathSymbol>K<sub>login</sub></MathSymbol>, <MathSymbol>k<sub>login</sub></MathSymbol>). It sends the 1216-byte public key <MathSymbol>K<sub>login</sub></MathSymbol> to the backend, with the requested token kind, name and lifetime, a description of the machine, and optionally a device key and its signature.
+- The backend stores the request in its cache for 10 minutes under a random 16-byte *Request ID*, and returns the ID and a random 32-byte *Poll secret*. It keeps only a BLAKE2b-256 digest of the poll secret. Nothing is written to the database.
+- The CLI prints the link `/webauth/v2/<Request ID>/<Link key>`, where the *Link key* is the BLAKE2b-256 hash of <MathSymbol>K<sub>login</sub></MathSymbol>, and a *Verification code*: the first 4 bytes of BLAKE2b-256(`phase-webauth-code-v2\n` || the *Request ID* as its 22 base64url characters || the 32 bytes of the *Link key*), as upper-case hex in the form `XXXX-XXXX`. Because the backend picks the Request ID at random, nobody can prepare a key in advance whose link gives the same verification code as another login.
+
+### Approving
+
+- The approval page sends the Request ID and the Link key to read the request. The backend refuses a wrong Link key, so the Request ID alone is not enough to read or answer a request.
+- The page checks that the public key it receives hashes to the Link key before it shows the request or encrypts anything to it. It works out the verification code from its link, for the member to compare with the terminal.
+- The token is made as for any token of its kind. A personal access token is made in the browser from the member's keyring. A service account token is made in the browser by one of the account's [handlers](/access-control/service-accounts#client-side-kms), or on the server when the account has server-side key management. An [Agent token](#agent-tokens) is made on the server.
+- The browser seals the token string to <MathSymbol>K<sub>login</sub></MathSymbol>, and for a personal access token also the member's email address. For each value:
+  - X-Wing encapsulation to <MathSymbol>K<sub>login</sub></MathSymbol> gives a shared secret <MathSymbol>ss</MathSymbol> and a 1120-byte ciphertext <MathSymbol>c<sub>kem</sub></MathSymbol>
+  - The key <MathSymbol>K<sub>seal</sub></MathSymbol> is the BLAKE2b-256 hash of `phase-webauth-seal-v1\n<host>\n<Request ID>\n<field>`, keyed with <MathSymbol>ss</MathSymbol>. Here `<host>` is the page's hostname in lower case without a port, and `<field>` is `pss` or `email`.
+  - The value is encrypted with XChaCha20-Poly1305 under <MathSymbol>K<sub>seal</sub></MathSymbol> with a random 24-byte nonce, giving the ciphertext <MathSymbol>C</MathSymbol>
+  - The sealed value is `ph:xw1:` followed by the base64 of <MathSymbol>c<sub>kem</sub> || nonce || C</MathSymbol>
+- The page hands the sealed values to the backend, with the chosen lifetime and whether the token is pinned. The backend checks only their shape, accepts one answer per request, and keeps the answer for at most 120 seconds.
+
+### Collecting the token
+
+- The CLI polls the backend with the poll secret in the `X-Phase-Webauth-Secret` header. Once the login is approved, it receives the sealed values.
+- The CLI decapsulates <MathSymbol>c<sub>kem</sub></MathSymbol> with <MathSymbol>k<sub>login</sub></MathSymbol>, derives <MathSymbol>K<sub>seal</sub></MathSymbol> with its own Request ID and the hostname it opened the request on, decrypts the token, and asks the backend to delete the request.
+
+The seal names the Console's hostname. If another host passed the CLI's request on to the real Console, the token approved there does not open for that CLI, and the other host never holds a usable token.
 
 ## Lockbox
 Lockbox allows secrets to be shared via a single link with a zero-trust encryption scheme. 
