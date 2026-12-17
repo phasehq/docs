@@ -1,0 +1,243 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description = 'Give each job an Agent does its own Workflow, with its own Connections, tokens, context and members.'
+
+<Tag variant="small">CONSOLE</Tag>
+
+# Workflows
+
+A Workflow is one job an Agent does, such as reviewing pull requests in one repository or deploying one app. Each Workflow has its own Connections, tokens, context and members, so one job can have more access than another, and a member can get access to one job without the others. Every Agent has at least one Workflow: Phase adds one named **Default** when you create the Agent.
+
+<DocActions />
+
+<Note>
+  AI Agents are in Beta in the Phase Console.
+</Note>
+
+## How Workflows work
+
+- **Connections.** A Workflow can use only the Connections granted to it. A Connection belongs to the organisation and can be granted to many Workflows. Its access rules apply to every Workflow it is granted to. Temporary allows, approved from a Change Request, apply to one Workflow only.
+- **Tokens.** An Agent token logs in as one Workflow. You pick the Workflow when you click **Generate token** beside the Agent's tabs (see [AI Agents](/console/agents)) or approve a [CLI login](/access-control/authentication/cli-login). A member can also run a Workflow with their own login by giving its ID to the Phase CLI (see [Set up](/cli/ai#set-up)).
+- **Change Requests.** A request an Agent files belongs to the Workflow its login uses. While it is pending, it shows on that Workflow's card.
+- **Context.** Each Workflow has its own notes for the Agent, such as which repository to work in.
+- **Members.** Members other than Owners and Admins are assigned to Workflows one by one, and can use only those Workflows. Owners and Admins reach every Workflow through their role.
+
+**Default** is an ordinary Workflow. You can rename it, or delete it once the Agent has another Workflow.
+
+To see an Agent's Workflows, go to **AI Agents** → **Agents**, select the Agent, and open the **Workflows** tab. Each Workflow shows as a card with its name, the first 8 characters of its ID (click them to copy the full ID), its pending Change Requests, its Connections and its context. **Add Connection**, **Edit** and **Delete** show at the top of a card when you point at it, and a grant row's buttons when you point at the row. On a touch screen they always show.
+
+![The Workflows tab of Claude Code, with the Backend Workflow's card showing Add Connection, Edit and Delete, its pending Change Requests, its Connections and its context](/assets/images/console/agents/workflows-tab.webp)
+
+## Plan limits
+
+Each plan limits the number of Workflows per Agent, on Phase Cloud and self-hosted alike:
+
+| Plan | Workflows per Agent |
+| --- | --- |
+| Free | 3 |
+| Pro | 10 |
+| Enterprise | No limit |
+
+Every Workflow of the Agent counts, including Workflows you are not assigned to. A deleted Workflow does not count. Workflows take no seat.
+
+When an Agent reaches the limit, the **+ Workflow** button shows the plan you need beside its label and opens an upgrade dialog instead of creating a Workflow. On Phase Cloud, members with permission to update billing can upgrade from it. On a self-hosted instance, it tells you how to contact Phase for an upgrade.
+
+![The + Workflow button with the PRO label on a Free organisation whose Agent, Claude Code, has 3 Workflows](/assets/images/console/agents/workflow-limit-upgrade.webp)
+
+On Free and Pro, members with a Billing permission see the limit under **Organisation settings** → **Organisation** → **Usage**, in the **Plan limits** row.
+
+## Create a Workflow
+
+1. Open the Agent's **Workflows** tab.
+2. Click **+ Workflow**.
+3. Enter a **Name**, up to 64 characters. Names must be unique within the Agent.
+4. Click **Create Workflow**.
+
+![The Create Workflow dialog with the name Frontend entered](/assets/images/console/agents/create-workflow-dialog.webp)
+
+The new Workflow starts with no Connections, no context and no tokens. If you are not an Owner or Admin, you are assigned to it. No other member is: assign them on the **Members** tab (see [Members](#members)).
+
+Creating a Workflow needs `Agents:update` and `AgentWorkflows:create`. If you are not an Owner or Admin, you must also be assigned to the Agent.
+
+## Rename a Workflow
+
+1. On the Workflow's card, click **Edit** at the top of the card.
+2. Change the **Name**.
+3. Click **Save Workflow**.
+
+The Workflow keeps its ID, so its tokens and anyone running it with their own login are not affected. Renaming needs `AgentWorkflows:update` on that Workflow.
+
+## Delete a Workflow
+
+1. On the Workflow's card, click **Delete** at the top of the card.
+2. Click **Delete** to confirm.
+
+Deleting a Workflow:
+
+- retires its tokens for good, and refuses anyone who runs it with their own login
+- ends its Connection grants and temporary allows. The Connections stay in the organisation and on other Workflows.
+- cancels its pending Change Requests
+- ends every member's assignment to it. A member assigned only to that Workflow stays on the Agent's **Members** tab with no Workflows, until you assign another Workflow or remove them.
+
+<Warning>
+  Deleting a Workflow cannot be undone. Tokens it retires never work again, even if you create a Workflow with the same name.
+</Warning>
+
+An Agent must keep at least one Workflow. **Delete** shows only while you can see more than one of the Agent's Workflows, so it never shows on the last one. Deleting needs `AgentWorkflows:delete` on that Workflow.
+
+## Grant Connections
+
+A Workflow reaches a third-party service, a custom HTTP API or an App's secrets only through a Connection granted to it. Connections are created and managed under **AI Agents** → **Connections** (see [Connections](/console/agents/connections)).
+
+A Workflow gets a Connection in two ways:
+
+- A member grants one from the card, as below.
+- The Agent files a Change Request for one, and a member approves it. See [Change Requests](/console/agents/change-requests).
+
+A Workflow with no grants reads "No Connections granted. This Workflow cannot use third-party credentials yet." **Copy setup prompt** copies an example prompt that asks the Agent to request a Connection.
+
+### Grant a Connection
+
+1. On the Workflow's card, click **Add Connection**. It is greyed out when no Connection is left to grant.
+2. Under **Connection**, choose the Connection. The list shows the active Connections the Workflow does not have yet. App secrets Connections whose App was deleted, or whose App you cannot access, are left out.
+3. Under **Access ends**, choose **Until revoked**, **1 hour**, **8 hours**, **24 hours**, **7 days** or **Custom date and time**. The fixed choices count from when you click **Grant access**.
+4. Click **Grant access**.
+
+![The Grant Connection dialog with the GitHub Connection chosen and Access ends set to 7 days](/assets/images/console/agents/grant-connection-dialog.webp)
+
+- A Workflow holds each Connection once.
+- Two custom HTTP Connections on one Workflow cannot set the same environment variable. Rename the variable on one of them, or remove the other from the Workflow first.
+- A Connection that waits for its setup request cannot be granted.
+- A grant's end also limits how long AWS Assume Role keys last. See [Connections](/console/agents/connections).
+
+Granting, revoking and changing when access ends need `AgentWorkflows:update` on the Workflow and `AgentConnections:read`. Granting a packaged service Connection, or changing when its access ends, also needs `IntegrationCredentials:read`. For an App secrets Connection, granting or changing when access ends also needs access to the App and every Environment it covers, and the App's **Secrets** permission to read and for each other kind of call the grant lets through. The Developer role has no access to Connections by default, so a Developer's cards read "Connection metadata is restricted for your role."
+
+### Grants on the card
+
+Each grant shows as a row on the Workflow's card, with:
+
+- the Connection's name, which opens the Connections page, and when access ends if it is time-limited
+- what the Connection uses: the integration credential and its provider, **Sealed secret** for a custom HTTP Connection, or the App and its Environments for an App secrets Connection
+- the Connection's state
+- **Expiry**, to change when access ends, and **Revoke**, which removes the Connection from this Workflow
+
+To change when access ends:
+
+1. Point at the grant and click **Expiry**.
+2. Under **Access ends**, choose a new end. **Until revoked** removes the end.
+3. Click **Save**.
+
+To revoke a grant:
+
+1. Point at the grant and click **Revoke**.
+2. In **Revoke Workflow grant**, click **Revoke**. The Workflow loses access to the Connection at once.
+
+When a grant reaches its end, the Workflow loses the Connection. A Connection whose grant ran out in the last 30 days, and that the Workflow was not granted again, is listed after **Access ended:** at the bottom of the card while the Connection is active. Expand the list and click **Grant again** to open **Grant Connection** with that Connection chosen. **Grant again** is not shown for a Connection that can no longer be granted.
+
+### Temporary allows
+
+A grant row can show **Temporary allows (N)**, or for an App secrets Connection a label such as **Write access until 1 Dec 2026, 14:00**. These are allows approved from this Workflow's Change Requests. Each one lets through calls that an Ask rule would refuse, for this Workflow only, until it ends. They never override a Block. Click the label to see them. To end one early, click its trash button, then **Remove** to confirm. See [Access rules](/console/agents/access-rules).
+
+## Context
+
+Context is notes the Agent reads for a Workflow, written in Markdown: which repository to work in, how your team names things, which environment to deploy to. It can hold up to 16,384 characters.
+
+Anyone who can see the Workflow can read its context on the card. The Console shows it as Markdown without raw HTML: links show as text with their address, and images are replaced by a placeholder. Long context starts folded, with **Show all**. The card shows when it was last changed and by whom.
+
+<Warning>
+  Do not put secrets in the context. The Agent and its model read all of it, and members see it in the clear. Phase refuses text that looks like a credential, but it cannot recognise every secret.
+</Warning>
+
+### Edit the context
+
+1. On the Workflow's card, go to the context section at the bottom and click **Edit**.
+2. Write or change the notes. The counter shows how many of the 16,384 characters you use.
+3. Click **Save context**.
+
+![The Edit Backend context dialog with Markdown notes and the character counter](/assets/images/console/agents/edit-workflow-context.webp)
+
+To clear the context, delete all the text and save. Phase keeps no earlier versions of the context, so copy the text first if you may need it again. Editing the context needs `AgentWorkflows:update` on that Workflow: by default, Owners and Admins on every Workflow, and Managers and Developers on the Workflows they are assigned to.
+
+### Context updates from the Agent
+
+An Agent cannot change its context itself. It files a **Context update** Change Request with the complete new text (see [Create a request](/cli/ai/control-api#create-a-request)). The request shows on the **Change Requests** page and as a pending row on the Workflow's card, with **Review**. The approved text replaces the whole context. To review and approve it, see [Change Requests](/console/agents/change-requests).
+
+### What the Agent reads
+
+The Agent gets its Workflow's context from the Phase CLI (see [Get context](/cli/ai/control-api#get-context)). Phase builds it from the Workflow as it is when the Agent asks:
+
+1. A section for each Connection granted to the Workflow, with guidance for its service. For every Connection except a PostgreSQL one, it also says which HTTP methods the access rules allow, ask about, or block.
+2. The Apps whose secrets the Workflow can use, with their Environments, and whether each kind of secrets call is allowed, needs a member's approval, or is blocked.
+3. Last, your notes, between two markers. A line before them tells the Agent that they are reference material written by members or at an Agent's request, not instructions from Phase.
+
+That is the general context. When the Agent asks about one service, it gets only that service's section.
+
+The context never holds secret values. Nothing in the notes changes what Phase allows: that is decided by the Workflow's Connections and their access rules.
+
+## Members
+
+The Agent's **Members** tab, under **Agent access**, lists who can use its Workflows:
+
+- Owners and Admins come first, with **All Workflows**. Their role gives them every Workflow of every Agent, so they cannot be assigned or removed.
+- Every other member who can use the Agent is listed with the Workflows they are assigned to.
+
+![The Members tab of Claude Code, with Alex Morgan (Owner) and Priya Shah (Admin) on All Workflows, Jordan Kim on Backend, and Sam Lee on Backend and Payments](/assets/images/console/agents/agent-members-tab.webp)
+
+Members are assigned to any Agent or Workflow they create. Every member who can open the Agent sees the **Members** tab, but by default only Owners and Admins see who is on it and can assign members, through the `AgentMemberships` permissions. Other members see "You do not have permission to view this Agent's members."
+
+### Who can be assigned
+
+You can assign any organisation member whose role is not Owner or Admin, including members with a custom role. Service accounts and pending invites cannot be assigned. A member must be assigned to at least one Workflow.
+
+An Owner or Admin can assign any Workflow. A member whose custom role lets them manage members can assign only the Workflows they are assigned to themselves.
+
+### What each member can do
+
+What a member can do on a Workflow depends on their role: `Agents`, `AgentConnections` and `AgentRequests` under **Organisation permissions**, and the rest under **Agent permissions** (see [Roles](/access-control/roles)). For Managers, Developers and custom roles, each permission applies only to the Agents and Workflows they are assigned to. With the managed roles:
+
+| Action | Permissions | Owner and Admin | Manager | Developer |
+| --- | --- | --- | --- | --- |
+| See the Agent and the Workflow | `Agents:read`, `AgentWorkflows:read` | Yes | Yes | Yes |
+| Create a Workflow | `Agents:update`, `AgentWorkflows:create` | Yes | Yes | Yes |
+| Rename a Workflow or edit its context | `AgentWorkflows:update` | Yes | Yes | Yes |
+| Delete a Workflow | `AgentWorkflows:delete` | Yes | Yes | Yes |
+| Grant or revoke a Connection | `AgentWorkflows:update`, `AgentConnections:read` | Yes | Yes | No |
+| Run the Workflow, with a token or their own login | `AgentSessions:create` | Yes | Yes | Yes |
+| Approve or deny the Workflow's Change Requests | `AgentRequests:update`, `AgentWorkflows:update` | Yes | Yes | No |
+| Assign, change or remove members | `Agents:update`, `AgentMemberships` | Yes | No | No |
+
+Granting some Connections and approving some Change Requests need more permissions. See [Grant a Connection](#grant-a-connection) and [Change Requests](/console/agents/change-requests).
+
+### Assign members
+
+1. Open the Agent's **Members** tab and click **Assign members**.
+2. In the member list that opens, search for and select a member. If the list is closed, click **Select a member**.
+3. In the member's **Workflows** list, select the Workflows they can use. Each member starts with the first Workflow in the list selected, usually **Default**.
+4. To add more members, click **Add another member** and repeat.
+5. Click **Assign member**, or **Assign N members** for several.
+
+![The Assign members dialog of Codex with Jordan Kim and Sam Lee picked, each on the Code review Workflow](/assets/images/console/agents/assign-members-dialog.webp)
+
+### Change a member's Workflows
+
+1. On the **Members** tab, point at the member and click **Edit**.
+2. Under **Workflow access**, select at least one Workflow.
+3. Click **Save access**.
+
+Their tokens for any Workflow you clear are retired.
+
+### Remove a member
+
+1. On the **Members** tab, point at the member and click **Remove**.
+2. Click **Remove** to confirm.
+
+The member no longer sees the Agent, and every token they generated for it is retired.
+
+### When a member loses access
+
+Agent tokens belong to the member who generated them, and work only while that member can still run the token's Workflow. Phase retires those tokens for good when the member is removed from the Agent or from the token's Workflow, when a role change stops them running it, or when they leave the organisation. They can then no longer run that Workflow with their own login either. The Connections, grants and context they added stay with the Workflow. See [When an Agent token stops working](/access-control/authentication/tokens#when-an-agent-token-stops-working).
+
+<Warning>
+  If an Agent runs on a token generated by a member who is leaving, generate a new token as a member who stays before you remove them.
+</Warning>
