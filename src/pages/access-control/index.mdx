@@ -22,7 +22,7 @@ Phase employs a Role-Based Access Control (RBAC) system to manage permissions fo
 
 Phase supports native email/password authentication as well as third-party authentication systems for access control. Password authentication works out of the box with no additional configuration. You can also delegate authentication to external providers such as Google, AWS IAM, GitHub, Kubernetes, GitLab, or Microsoft Azure to best suit your setup. When choosing an authentication provider, consider whether the access to Phase will be programmatic (machine-access) via REST API, SDK, CLI, etc., or user access (human-access). 
 
-Phase's access control system is based on roles that define policies governing the behavior and access of clients, whether they are human Users or Service Accounts. The system allows for fine-grained control over resources at both the organization and application levels.
+Phase's access control system is based on roles that define policies governing the behavior and access of clients, whether they are human Users or Service Accounts. The system allows for fine-grained control over resources at the organization, Agent and application levels.
 
 ## User Authentication
 
@@ -35,6 +35,24 @@ User authentication in Phase is designed for seamless and secure access for huma
 Programmatic access to secrets in Phase is facilitated by Service Accounts. A Service Account is a special type of account that represents non-human users, such as applications, automation processes, or CI/CD pipelines, that need to interact with Phase programmatically through the API, SDK, or CLI.
 
 [Read more](/access-control/service-accounts) about how service accounts work.
+
+## AI Agents
+
+<Note>
+AI Agents are in Beta in the Phase Console.
+</Note>
+
+An Agent is an identity for an AI coding tool, such as Claude Code or Codex. An Agent has no role of its own. It reaches only the Connections granted to its Workflows, under their access rules.
+
+Members work with Agents through their role and their Agent assignments:
+
+- The role's Agent permissions decide what a member can do with Agents.
+- Members without the `Owner` or `Admin` role must also be assigned to the Agent and to its Workflows.
+- An Agent token acts for the member who made it. It stops working when that member can no longer run its Workflow.
+
+Service Accounts cannot manage or use Agents.
+
+[Read more](/console/agents) about Agents, and about [Agent permissions](/access-control/roles#permissions-for-agents).
 
 ## Teams
 
@@ -50,7 +68,7 @@ Teams let you group members and service accounts together and grant them scoped 
 
 3. **Actions**: These define the operations that can be performed (Create, Read, Update, Delete) on various resources.
 
-4. **Resources**: The entities that can be accessed or modified, categorized into organization-level and application-level resources.
+4. **Resources**: The entities that can be accessed or modified, categorized into organization-level, Agent-level and application-level resources.
 
 ### Permissions to Perform Actions (CRUD)
 
@@ -69,6 +87,20 @@ Phase's RBAC system allows you to define permissions for Create, Read, Update, a
 | **Service Accounts** | Manage service account permissions |
 | **Roles** | Define and assign roles within the organization |
 | **Integration Credentials** | Manage credentials for third-party integrations |
+| **Agents** | Create, view, change and delete AI Agents |
+| **Agent Connections** | Manage the Connections that give Agents access to third-party services, App secrets and HTTP APIs |
+| **Agent Requests** | View and answer Change Requests, and let Agents file and cancel them |
+
+#### Agent-level Resources:
+
+These apply within the Agents and Workflows a member is assigned to. For members with the `Owner` or `Admin` role, they apply to every Agent and Workflow.
+
+| Resource | Description |
+|----------|-------------|
+| **Agent Workflows** | Manage an Agent's Workflows, their context and their Connections |
+| **Agent Memberships** | Assign members to an Agent and its Workflows |
+| **Agent Tokens** | Generate, view and revoke Agent tokens |
+| **Agent Sessions** | Run a Workflow, with an Agent token or your own CLI login |
 
 #### Application-level Resources:
 
@@ -87,7 +119,7 @@ Phase's RBAC system allows you to define permissions for Create, Read, Update, a
 
 The Phase End-to-End encryption implementation works in conjunction with the access control system to ensure secure and manageable resource access. When a new resource such as an App or an Environment inside an App is created, encryption keys are automatically and securely shared (using Sealed-box encryption) with users holding `Owner` or `Admin` roles. This mechanism prevents the creation of "island resources" - isolated resources within a managed organization that would be invisible or unmanageable by administrators due to lack of access to cryptographic keys.
 
-Global access is a special type of permission that grants users with a "global access" role implicit access to all Apps and Environments across the organization. Currently, Global access is reserved exclusively for the Phase managed `Owner` and `Admin` roles.
+Global access is a special type of permission that grants users with a "global access" role implicit access to all Apps and Environments across the organization, and to every Agent and Workflow. Currently, Global access is reserved exclusively for the Phase managed `Owner` and `Admin` roles.
 
 Users can only grant permissions that their own role holds. The `Owner` and `Admin` roles are exempt from this limit. [Read more](/access-control/roles) about how roles work.
 
