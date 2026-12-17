@@ -363,7 +363,7 @@ An Agent login works with the apps and environments a member granted its Workflo
 - `phase secrets export` and `phase run` hand out real values, for a file or a program, when the model traffic is read (see above).
 - `phase secrets create`, `update`, `delete` and `import` work where the access allows them. An Agent sets a sensitive value only with `--random`.
 - `phase shell`, dynamic secrets, personal overrides and offline mode are not available to an Agent login.
-- Only apps with server-side encryption can be used by an Agent.
+- An Agent can use any app. The secrets of an end-to-end encrypted app are decrypted on your machine by the CLI; those of an app with server-side encryption are served by the Phase Console.
 
 What each kind of call does is set per app Connection: `read`, `create`, `update` and `delete` are each `allow`, `ask` or `block`, and access can be time-limited. A refused command prints the reason and, when access can be asked for, a complete request. Inside a Phase AI session the Agent sends it to `http://phase.invalid/v1/requests`, shows you the link, and runs the command again once you approve.
 
