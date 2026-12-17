@@ -61,11 +61,13 @@ You may modify the one-liners to best suit your needs by injecting, exporting, o
 
 ## Access
 
+The **Access** tab of an App has four tabs: **Members**, **Service Accounts**, **Teams** and **Agents**.
+
 ### Add a service account to an App
 
 You can add a Service Account to any App from the respective App's "Access" tab. 
 
-1. Click "Service accounts" on the left, and then "Add service account"
+1. Click **Service Accounts** on the left, and then **Add accounts**.
 
 ![Add service account to app](/assets/images/console/access-control/service-accounts/manage-account/add-to-app-1.webp)
 
@@ -95,6 +97,33 @@ To update the Environments that a specific user can access, click the "Manage us
 To remove a member from an App, click the "Remove member" button.
 
 ![Remove a member from an App](/assets/images/console/apps/app-member-remove.webp)
+
+### Agents with access to an App
+
+The **Agents** tab lists each [Agent](/console/agents) Workflow that has been granted an App secrets [Connection](/console/agents/connections) for the App. There is one row for each Workflow and Connection:
+
+- **Agent**: the Agent. Click it to open the Agent.
+- **Workflow**: the Workflow that has the access. Click it to open the Agent's Workflows.
+- **Connection**: the App secrets Connection that gives the access. This column is hidden on narrow screens.
+- **Environments**: the Environments the Connection covers. Environments that you can't access are counted, not named, for example "+1 more you can't access".
+- **Access**: what the Workflow can do now, for example **Read**, or **Read, and write until 1 Dec 2026, 14:00** when a write is allowed for a time. Below it is what still needs a member's approval or is blocked, for example **Writes ask**. **Nothing yet** means that no kind of call is allowed yet.
+- **Ends**: when the access ends, for example **Ends in 3 hours**, or **Until revoked**.
+
+![The Agents tab of the backend App: Claude Code's Backend Workflow can read Development and Staging through backend secrets, writes ask, until revoked](/assets/images/console/apps/app-access-agents-tab.webp)
+
+A disabled Agent stays on the list, but Phase refuses its tokens until it is enabled again.
+
+The tab only shows access. To give a Workflow access to the App, grant it an App secrets Connection from the Agent's **Workflows** tab. To change when the access ends, or to end it, change or revoke that grant there. See [Workflows](/console/agents/workflows) and [Connections](/console/agents/connections). An Agent can also ask for access with a [Change Request](/console/agents/change-requests).
+
+Agents are not members. You can't add an Agent to an App, an Environment or a team. An Agent reaches an App's secrets only through an App secrets Connection that is granted to one of its Workflows.
+
+To see the list, your role for the App needs read access to **Service Accounts**. A role given to you by a team counts. The default Developer role doesn't have it, and sees **Access restricted**.
+
+The list can name Agents that you can't open. Unless you are an Owner or Admin, you can open only the Agents you are assigned to, and the others show **Agent not found**.
+
+<Note>
+Agents can use an App's secrets only if [SSE](#encryption) is enabled for the App. Without it, the tab shows "Agent access needs server-side encryption. Enable it in the app's settings."
+</Note>
 
 ## Syncing
 
@@ -149,6 +178,24 @@ This screen shows you audit logs for all CRUD events for all Secrets and Environ
 
 ![app logs](/assets/images/console/apps/app-logs.webp)
 
+### Agents in the logs
+
+When an AI tool reads or writes the App's secrets with an Agent token, the log names the Agent:
+
+- The **Account** column shows the Agent's icon and name. Click the name to open the Agent, if you are an Owner or Admin or are assigned to the Agent. A deleted Agent is greyed out, struck through and marked **(Deleted)**.
+- Expand an event to see the **Workflow** that the token belongs to and the **Token** name, with the IP address and user agent.
+- Each secret that an Agent reads is a separate **Read secret** event.
+
+![A Read secret event by Claude Code expanded in the backend App logs, with the Workflow Backend and the token jordan-macbook](/assets/images/console/apps/app-logs-agent-event.webp)
+
+To show the events of one Agent, click **Filter** and select the Agent under **Account**. The list has every Agent in the events on screen. If your role can read **Service Accounts** in the App, it also has the Agents on the App's [**Agents** tab](#agents-with-access-to-an-app).
+
+A secret's [history](/console/secrets#view-secret-history) also names the Agent as the author of the versions it created or updated.
+
+Only calls made with an Agent token name an Agent. If a member runs an AI tool with their own login, the events name the member.
+
+Calls by an Agent that Phase refuses, or that wait for a member's approval, are not in the App logs. They are in the Agent's [Logs](/console/agents/logs).
+
 ## Settings
 
 This screen shows you metadata for the App and allows you to perform administrative tasks such as changing the encryption mode of the App or deleting it.
@@ -158,8 +205,8 @@ This screen shows you metadata for the App and allows you to perform administrat
 ### Encryption
 
 Phase Apps are secured with end-to-end encryption (E2EE) by default. This means only users who are granted access to the App and its Environments can decrypt the secrets that are stored within it.
-However, to use certain features of Phase such as third-party integrations or the [public REST API](/public-api), you will need to enable server-side encryption (SSE).
-Enabling SSE will store a copy of each Environment's root key on the server, encrypted with the server's encryption key. This allows the server to decrypt secrets for syncing with third parties or to make them available over the API.
+However, to use certain features of Phase such as third-party integrations, the [public REST API](/public-api) or [Agent](/console/agents) access to the App's secrets, you will need to enable server-side encryption (SSE).
+Enabling SSE will store a copy of each Environment's root key on the server, encrypted with the server's encryption key. This allows the server to decrypt secrets for syncing with third parties or to make them available over the API, including to Agents.
 
 ### Enabling SSE
 
@@ -225,6 +272,7 @@ When the 24 hours are up, or right away if you delete immediately, Phase:
 - Revokes active [dynamic secret](/console/dynamic-secrets) leases and [rotating secret](/console/rotating-secrets) credentials at the provider.
 - Stops the App's syncs. Secrets already synced to other services stay there.
 - Deletes the App and all of its data: Environments, Secrets, secret history and the App's logs. The organisation's audit logs keep a record of the deletion.
+- Leaves App secrets [Connections](/console/agents/connections) for the App in place, marked **App deleted**. They give no access and can only be deleted.
 - Emails the organisation's Owners, and the member who deleted the App, to confirm the deletion.
 
 #### Delayed Deletion

@@ -22,7 +22,7 @@ Log Streams continuously ship organisation audit logs and secret events from Pha
 - Delivery is **at-least-once**: a stream's position (cursor) only advances after the destination accepts a chunk, or after a failed chunk's exact range is durably recorded as re-shippable — so a transient failure can never silently lose an event, but an event can occasionally be delivered twice. Deduplicate on `event.id`, a stable UUID that is identical across redeliveries.
 - Each stream selects its own **event sources** and destination credentials. You can run multiple streams side by side — each keeps independent cursors, so they never interfere.
 - Streams are **ship-forward only**: a new stream begins delivering from the moment it is created and does not backfill older events. This is a destination-side restriction — log platforms cap how far in the past an ingested event&apos;s timestamp may be (Datadog silently discards anything older than **18 hours**, even when the request is accepted), so backfilling meaningful history over the live intake isn&apos;t possible. A dedicated export feature for historical logs — archiving to S3 in a format compatible with [Datadog Log Rehydration](https://docs.datadoghq.com/logs/log_configuration/rehydrating/) — is coming in a future release.
-- Changes to streams (create, update, pause, resume, delete, retries) are recorded in the organisation audit log under **Logs** → **Log Streams** — and, like any other audit event, they export through the stream itself.
+- Changes to streams (create, update, pause, resume, delete, retries) are recorded in the organisation audit log under **Audit Logs** → **Log Streams** — and, like any other audit event, they export through the stream itself.
 
 ### Requirements
 
@@ -31,15 +31,15 @@ Log Streams continuously ship organisation audit logs and secret events from Pha
 
 ### Event sources
 
-- **Organisation audit events**: organisation-level activity — apps, environments, members, roles, service accounts, tokens, network policies and teams.
-- **Secret events**: create, update and delete events for secrets across all apps.
-- **Secret reads**: one event for each fetch of secrets, however many secrets it returned. Every read is exported from this source; Secret events carries none.
+- **Organisation audit logs**: organisation-level activity — apps, environments, members, roles, service accounts, tokens, network policies, teams, [Agents](/console/agents), Agent Connections and Change Requests.
+- **App secret logs**: create, update and delete events for secrets across all apps.
+- **App secret reads**: one event for each fetch of secrets, however many secrets it returned. A fetch by an Agent is one event for each secret. Every read is exported from this source; App secret logs carries none.
 
 ## Exported events
 
-Every event is a structured JSON envelope (`schema_version: 1`) aligned with OpenTelemetry semantic conventions. `event.category` is `secrets` or `org_audit`; `event.type` is one of `create`, `read`, `update`, `delete` or `access`. The `actor` block identifies who acted (a `user`, `service_account` with its token, `service_token` for historical events from a legacy service token, or `phase` for system actions), and `phase.description` carries a human-readable summary of every event.
+Every event is a structured JSON envelope (`schema_version: 1`) aligned with OpenTelemetry semantic conventions. `event.category` is `secrets` or `org_audit`; `event.type` is one of `create`, `read`, `update`, `delete` or `access`. The `actor` block identifies who acted (a `user`, `service_account` with its token, an `agent` with its token and Workflow, `service_token` for historical events from a legacy service token, or `phase` for system actions), and `phase.description` carries a human-readable summary of every event.
 
-Secret events carry a `phase.secret` block (id, path, version, type — never the name or value). A read is one event per fetch: it carries a `phase.secrets` block with the `count` of secrets the fetch returned, their `ids`, and the version read of each in `versions`, in the same order. The lists are cut at 1,000 secrets, with `truncated` set to `true` when they are; the count is always exact. Organisation audit events instead carry a `phase.resource` block with a readable `type` slug (e.g. `app`, `environment`, `member`, `invite`, `role`, `service_account_token`, `rotating_secret`, `network_access_policy`, `log_stream`), the resource `id` and `metadata`, plus `old_values` / `new_values` for changes.
+Secret events carry a `phase.secret` block (id, path, version, type — never the name or value). A read by a member or a service account is one event per fetch: it carries a `phase.secrets` block with the `count` of secrets the fetch returned, their `ids`, and the version read of each in `versions`, in the same order. The lists are cut at 1,000 secrets, with `truncated` set to `true` when they are; the count is always exact. Organisation audit events instead carry a `phase.resource` block with a readable `type` slug (e.g. `app`, `environment`, `member`, `invite`, `role`, `service_account_token`, `rotating_secret`, `network_access_policy`, `log_stream`, `agent`, `agent_connection`, `agent_request`), the resource `id` and `metadata`, plus `old_values` / `new_values` for changes.
 
 The example below is shown as it lands in **Datadog**: the `usr`, `network`, `http`, `ddsource`, `service` and `ddtags` fields are Datadog standard-attribute remappings of the neutral envelope&apos;s `user`, `client` and `user_agent` blocks, added by the Datadog adapter at delivery time.
 
@@ -68,11 +68,26 @@ The example below is shown as it lands in **Datadog**: the `usr`, `network`, `ht
 To pivot from an exported secret event back to Phase, copy the `phase.secret.id`, or any id in `phase.secrets.ids`, and paste it into the Console&apos;s global search (⌘K) — it resolves directly to the secret&apos;s app, environment and path. A read&apos;s `event.id` is the **Event ID** the Console shows for that fetch in the app&apos;s **Logs** tab.
 
 <Note>
-  The Secret reads source exports a read as one event per secret, with a
-  `phase.secret` block like the other secret events, when the instance has
-  `SECRET_READ_LOG_PARTITIONING` set to `false`, or if a fetch could not be
-  logged as one event. Both forms have `event.type` set to `read`.
+  The App secret reads source exports a read as one event per secret, with a
+  `phase.secret` block like the other secret events, when an Agent made the
+  read, when the instance has `SECRET_READ_LOG_PARTITIONING` set to `false`,
+  or if a fetch could not be logged as one event. Both forms have
+  `event.type` set to `read`.
 </Note>
+
+### Agents
+
+A secret event made with an [Agent](/console/agents) token has an `actor` of type `agent`, with the Agent's `id` and `name`, its `token` (with `type` set to `agent_token`) and the `workflow` it acted through. It has no `user` block, so Datadog gets no `usr` attributes for it. An Agent's reads are always one event per secret, with a `phase.secret` block, whatever `SECRET_READ_LOG_PARTITIONING` is set to. The description of such a read is, for example, `Secret read in backend / Production by Release bot`.
+
+Changes to Agents are organisation audit events with these resource types:
+
+- `agent`: Agents, their Workflows, members and tokens.
+- `agent_connection`: Agent Connections, their access rules, hosts and grants to Workflows.
+- `agent_request`: Change Requests.
+
+When an Agent cancels a Change Request with its Agent token, the event's `actor` is the member who made that token, with type `user`, and `actor.token` is the Agent token, with `type` set to `agent_token`. Like any event by a member, it has a `user` block (`usr` in Datadog). A Change Request that an Agent files with its Agent token adds no organisation audit event.
+
+An Agent's runtime log, its [Logs tab](/console/agents/logs), is not exported by any source. Leak protection events, proxied calls and credential releases stay in the Console.
 
 ## Delivery guarantees
 
@@ -103,7 +118,7 @@ To pivot from an exported secret event back to Phase, copy the `phase.secret.id`
 Backfilling covers ranges a stream failed to deliver while active. It does not extend to events from before the stream was created — streams are [ship-forward only](#how-it-works). Events always remain in Phase regardless of delivery outcome:
 
 1. For ranges within the destination&apos;s ingestion window: use the **Retry** button on the failed row — no other steps needed.
-2. Ranges that have fallen outside the ingestion window can no longer be re-shipped — the destination would silently discard them. The events remain queryable in the Console: organisation audit events under **Logs**, and secret events in each app&apos;s **Logs** tab.
+2. Ranges that have fallen outside the ingestion window can no longer be re-shipped — the destination would silently discard them. The events remain queryable in the Console: organisation audit events under **Audit Logs**, and secret events in each app&apos;s **Logs** tab.
 
 ## Managing streams
 
@@ -141,9 +156,9 @@ Note: API keys are the right credential for log shipping: they are org-level, in
 
 ### Step 2: Add Datadog credentials to Phase
 
-1. In the Phase Console, go to **Integrations** → **Third-party credentials** and click **+ Add credentials**.
+1. In the Phase Console, go to **Integrations**, open the **Integrations** tab and click **Add integration**.
 
-   ![Third-party credentials tab with the Add credentials button](/assets/images/console/log-streams/create-new-cred-button.webp)
+   ![Integrations tab of the Integrations page with the Add integration button at the top right](/assets/images/console/integrations/add-integration-button.webp)
 
 2. Select the **Datadog** card.
 
@@ -234,6 +249,62 @@ Events will appear in the Datadog **Log Explorer** under `source:phase` within a
 }
 ```
 
+```json {{ title: 'Agent secret read' }}
+// An Agent read a secret with its Agent token: one event for each secret
+{
+  "actor": {
+    "id": "7c3e9a51-2f4d-4b8e-9a6c-1d2e3f4a5b6c",
+    "name": "Release bot", // 👈 Agent
+    "token": {
+      "id": "e4b1c2d3-5f6a-4789-8b0c-9d1e2f3a4b5c",
+      "name": "release-ci", // 👈 Agent token
+      "type": "agent_token"
+    },
+    "type": "agent",
+    "workflow": {
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "name": "Release" // 👈 Workflow
+    }
+  },
+  "event": {
+    "category": "secrets",
+    "id": "3f9d2c71-8a4b-4e6f-b1c2-d3e4f5a6b7c8",
+    "type": "read"
+  },
+  "network": {
+    "client": {
+      "ip": "100.18.54.22"
+    }
+  },
+  "phase": {
+    "app": {
+      "id": "50ed8caa-2643-4c62-887b-1ef7cb8339a8",
+      "name": "backend"
+    },
+    "description": "Secret read in backend / Production by Release bot",
+    "environment": {
+      "id": "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d",
+      "name": "Production",
+      "type": "PROD"
+    },
+    "organisation": {
+      "id": "b081a3bc-4a72-4744-aa9a-b06fcc057ceb",
+      "name": "acme"
+    },
+    "secret": {
+      "id": "861456fc-2b80-422f-9221-a9114584e92d", // 👈 One secret per event
+      "path": "/",
+      "type": "secret",
+      "version": 3
+    }
+  },
+  "schema_version": 1,
+  "service": "phase-console",
+  "timestamp": "2026-08-03T15:02:11.204317+00:00"
+  // 👈 No usr block: an Agent is not a user
+}
+```
+
 ```json {{ title: 'Organisation audit event' }}
 // A user invited another user
 {
@@ -297,6 +368,9 @@ source:phase @event.type:read @phase.secrets.ids:861456fc-2b80-422f-9221-a911458
 # 👇 Filter for organisation audit logs of a specific user
 source:phase @usr.email:dev@example.com
 
+# 👇 Filter for secret events made by Agents
+source:phase @event.category:secrets @actor.type:agent
+
 # 👇 Filter for logs from a specific client IPv4 network address
 source:phase @network.client.ip:203.0.113.7
 
@@ -317,8 +391,8 @@ For Cloud SIEM, you can create detection rules over these logs, for example:
   the cursor forward. The engine skips shortly *before* the 18-hour mark —
   it keeps a ~40-minute safety margin so events admitted for delivery cannot
   age past the cutoff mid-flight. The events always remain queryable in
-  Phase: organisation audit events under **Logs** in the Console, and secret
-  events in each app&apos;s **Logs** tab.
+  Phase: organisation audit events under **Audit Logs** in the Console, and
+  secret events in each app&apos;s **Logs** tab.
 </Note>
 
 ## Self-hosting

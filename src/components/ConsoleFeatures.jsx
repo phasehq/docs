@@ -10,6 +10,7 @@ import { UsersIcon } from './icons/UsersIcon'
 import { PackageIcon } from './icons/PackageIcon'
 import { SquaresPlusIcon } from './icons/SquaresPlusIcon'
 import { DocumentIcon } from './icons/DocumentIcon'
+import { ChatBubbleIcon } from './icons/ChatBubbleIcon'
 
 const resources = [
   {
@@ -80,16 +81,30 @@ const resources = [
     },
   },
   {
+    href: '/console/agents',
+    name: 'AI Agents',
+    description:
+      'Learn how AI coding tools sign in to Phase as Agents and use your services and secrets.',
+    icon: ChatBubbleIcon,
+    pattern: {
+      y: -8,
+      squares: [
+        [0, 2],
+        [1, 4],
+      ],
+    },
+  },
+  {
     href: '/access-control/authentication',
     name: 'Authentication',
     description:
       'Learn about authenticating with the Phase CLI via tokens',
       icon: BoltIcon,
       pattern: {
-        y: -8,
+        y: 16,
         squares: [
-          [0, 2],
-          [1, 4],
+          [0, 1],
+          [1, 3],
         ],
       },
   },
