@@ -69,7 +69,7 @@ After running the command, note the Policy ARN (e.g., `arn:aws:iam::YOUR_ACCOUNT
 
 ### Step 2: Obtain External ID from Phase Console
 
-1. In the Phase Console, go to Integrations > Third-party credentials.
+1. In the Phase Console, go to Integrations and, on the [Integrations](/console/integrations) tab, click Add integration.
 2. Click AWS and select the Assume Role tab.
 3. Click Generate next to EXTERNAL ID and copy it.
    ![Generate External ID in Phase Console UI](/assets/images/platform-integrations/aws/assumerole/aws-assumerole.webp)
@@ -116,7 +116,7 @@ aws iam attach-role-policy --role-name phase-console-aws-iam-dynamic-secrets-int
 
 ### Step 4: Configure Credentials in Phase Console
 
-1. Return to the Phase Console (Integrations > Third-party credentials > AWS > Assume Role).
+1. Return to the Phase Console (Integrations > Add integration > AWS > Assume Role).
 2. Paste the Role ARN in ARN (From step 3) OF ROLE TO BE ASSUMED.
 3. Ensure EXTERNAL ID matches what you generated.
 4. Select Region, give it a Name, and click Save.
@@ -219,8 +219,8 @@ aws iam attach-role-policy \
 
 ### Step 3: Configure Credentials in Phase
 
-1. In the Phase Console, navigate to Integrations > Third-party credentials.
-2. Click Add credentials, select AWS, and choose the Assume Role tab.
+1. In the Phase Console, navigate to Integrations. The Integrations tab opens.
+2. Click Add integration, select AWS, and choose the Assume Role tab.
 3. Paste the Role ARN from Step 2.3 into ARN OF ROLE TO BE ASSUMED.
 4. The EXTERNAL ID field can be left blank unless you require it for cross-account constraints.
 5. Select Region, provide a Name, and click Save.
@@ -300,7 +300,7 @@ Copy the `AccessKeyId` and `SecretAccessKey`.
 
 ### Step 6: Configure Credentials in Phase
 
-1. In Phase Console, go to Integrations > Third-party credentials.
+1. In Phase Console, go to Integrations and, on the Integrations tab, click Add integration.
 2. Click AWS and choose Access Keys.
 3. Paste the Access Key ID and Secret Access Key, select Region, give it a Name, and Save.
 
