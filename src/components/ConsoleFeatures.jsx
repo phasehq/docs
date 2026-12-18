@@ -10,7 +10,7 @@ import { UsersIcon } from './icons/UsersIcon'
 import { PackageIcon } from './icons/PackageIcon'
 import { SquaresPlusIcon } from './icons/SquaresPlusIcon'
 import { DocumentIcon } from './icons/DocumentIcon'
-import { ChatBubbleIcon } from './icons/ChatBubbleIcon'
+import { MagicIcon } from './icons/MagicIcon'
 
 const resources = [
   {
@@ -85,7 +85,7 @@ const resources = [
     name: 'AI Agents',
     description:
       'Learn how AI coding tools sign in to Phase as Agents and use your services and secrets.',
-    icon: ChatBubbleIcon,
+    icon: MagicIcon,
     pattern: {
       y: -8,
       squares: [
