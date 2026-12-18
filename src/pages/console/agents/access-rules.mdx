@@ -1,0 +1,275 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description = 'Decide which calls an Agent can make through each Connection: allow them, ask a member first, or block them.'
+
+<Tag variant="small">CONSOLE</Tag>
+
+# Access rules
+
+Access rules decide what an Agent can do with a Connection. Phase sorts each call into a class: read, create, update or delete. The rules answer the call with Allow, Ask or Block. The rules belong to the Connection, so every Workflow granted the Connection follows the same rules. When a member approves a Change Request for a call that the rules answer with Ask, that one Workflow gets a temporary allow for the call. On some services, such as GitHub and AWS, a secret guard that Phase manages blocks calls that create new credentials, whatever the rules say.
+
+<DocActions />
+
+<Note>
+  AI Agents are in Beta in the Phase Console.
+</Note>
+
+## How access rules work
+
+- **Set per Connection.** You edit the rules of a Connection under **AI Agents** → **Connections**. They apply to every Workflow granted that Connection, and a change applies to all of them.
+- **Narrow, never widen.** Rules can hold back calls that the Connection's credential could make. They never give an Agent more than the credential allows, so still give each Connection the narrowest credential.
+- **Which Connections take rules.** HTTP Connections take rules: a packaged service Connection, such as GitHub or AWS, or a custom HTTP Connection. App secrets Connections take rules too. PostgreSQL Connections take no access rules.
+- **Where they start.** A new HTTP Connection has no rules, so every call that the secret guard does not block is allowed until a member adds some. This includes a Connection made from a preset or from an Agent's setup request. A new App secrets Connection starts with reads allowed and writes set to Ask.
+- **Who checks them.** On an HTTP Connection, the Phase proxy checks every call before it adds the credential. On an App secrets Connection, the Phase Console checks every call itself. See [Access rules](/cli/ai#access-rules) in the Phase AI docs.
+- **Exceptions for one Workflow.** A [temporary allow](#temporary-allows) lets one Workflow make a call that an Ask rule would refuse, until it ends. It never lifts a Block or the secret guard.
+
+On the Connections page, access rules are called policies. The **Policies** column sums up each Connection's rules:
+
+| Policies shows | Meaning |
+| --- | --- |
+| **Reads and writes allowed** | Every class of call is allowed. |
+| **Reads allowed, writes ask** | Read calls go through. Create, update and delete calls ask. Other summaries use the same words, such as **Reads, creates and updates allowed, deletes blocked**. |
+| **· 2 path rules** after the summary | Two HTTP rules cover only some paths. The summary describes the paths that no HTTP rule names. |
+| **Secret guard**, with a lock | Phase applies the [secret guard](#secret-guard) to this Connection. |
+| **None** | The Connection takes no access rules (PostgreSQL), or the App of an App secrets Connection was deleted. |
+
+![The Connections page. The Policies column shows Secret guard on the AWS, GitHub and Vercel Connections, 4 path rules on GitHub, deletes blocked and 1 path rule on Stripe API, None on Production database, and Reads allowed, writes ask on the two App secrets Connections](/assets/images/console/agents/connections-policies-column.webp)
+
+## Allow, Ask and Block
+
+| Effect | What happens to the call | What the Agent can do next |
+| --- | --- | --- |
+| **Allow** | The call goes through. | Nothing more is needed. |
+| **Ask** | The call is refused. | File the Change Request that comes with the refusal. Once a member approves it, the call is allowed for a limited time. |
+| **Block** | The call is refused outright. | Nothing. No Change Request can lift a Block: a member has to change the rules. |
+
+When the Agent files a request, it shows you a link to the request in the Phase Console. See [Requests and approvals](/cli/ai#requests-and-approvals) for what the Agent does, and [Change Requests](/console/change-requests) for reviewing requests.
+
+In the Agent's **Logs** tab, a call that the rules refused shows **Ask** or **Block** in the **Proxy decision** column, with the **Kind of call** in its details. On an HTTP Connection the details also give the **Rule** that decided it, such as **Default**, **Create calls: Ask** or **Secret guard**. See [Logs](/console/agents/logs).
+
+## Edit access rules
+
+Editing access rules needs `AgentConnections:update` and `AgentConnections:read`. The Owner, Admin and Manager roles have both by default.
+
+1. Go to **AI Agents** → **Connections**.
+2. Click the Connection's row to expand it. **Editable policies** lists the rules in force: the **Default**, each row, then each HTTP rule. An HTTP rule that changes nothing shows **No effect** after its effect, such as **Block · No effect**. Below it, **Managed by Phase** lists the secret guard where it applies.
+
+   ![The GitHub Connection expanded. Editable policies lists the Default, the four rows and four HTTP rules, two set to Ask and two set to Block. Managed by Phase lists the Secret guard](/assets/images/console/agents/connection-access-rules-details.webp)
+
+3. Click **Edit** next to **Editable policies**. The access rules dialog opens, titled with the Connection's name, such as **Access rules for GitHub**.
+4. Choose the **Default**: **Allow**, **Ask** or **Block**. Rows set to Default follow it.
+5. For each row (**Read**, **Create**, **Update** and **Delete**), keep the Default or choose **Allow**, **Ask** or **Block**.
+6. To hold back some calls only, click **Add HTTP rule**. A new rule starts as **Block**. Turn on the methods it covers, enter a path such as `/v1/items/*` (see [HTTP rules](#http-rules)), and choose **Ask** or **Block**. Each rule needs a method or a path. To remove a rule, click its trash button.
+
+   ![The Access rules for GitHub dialog with its four saved HTTP rules, and a new rule that blocks GET calls to /repos/acme/payroll/*](/assets/images/console/agents/access-rules-dialog.webp)
+
+7. Click **Save rules**.
+
+When you save:
+
+- The rules apply to every Workflow granted the Connection. A running Phase CLI gets them the next time it fetches its configuration.
+- The change is recorded in the organisation's audit log, with the old and new rules.
+- If someone saved the rules after you opened the dialog, the save is refused: "The access rules changed after you opened them. Review the current rules and make your change again." The dialog then shows the current rules.
+
+The dialog explains a rule that changes nothing, for example "No effect: Delete is already Block." A Connection can have at most 50 rules. Rows with an effect of their own count toward this limit. When an HTTP rule is less strict than the **Default**, every row counts.
+
+An HTTP rule set to **Allow**, or one less strict than the **Default** on rows that follow the Default, can only come from outside this dialog, for example through the API. Such a rule answers the calls it matches less strictly than the Default would. While it does, the dialog shows "In force now, but saving the rules turns it off: a rule can only make calls stricter." An **Allow** rule that changes nothing shows "No effect: a rule can only make calls stricter. Choose Ask or Block, or remove it."
+
+<Note>
+  An HTTP Connection whose rules include Ask or Block needs a Phase CLI that enforces access rules. A Connection with the secret guard needs one that enforces the guard. An older Phase CLI cannot start for a Workflow granted such a Connection, and one that is already running leaves that Connection out. Update the Phase CLI.
+</Note>
+
+## How a call is matched
+
+### Classes of call
+
+Phase sorts every HTTP call into a class by its method:
+
+| Class | Methods |
+| --- | --- |
+| **Read** | GET, HEAD, OPTIONS |
+| **Create** | POST |
+| **Update** | PUT, PATCH and any other method |
+| **Delete** | DELETE |
+
+The Console shows a call's class as its **Kind of call**.
+
+A call is also judged as any method it names in a method-override header or a `_method` parameter, and the strictest answer wins. A WebSocket or other protocol upgrade also counts as **Update**, so Ask or Block on **Update** also stops it.
+
+On AWS, most calls are sent as POST. See [AWS Connections](#aws-connections).
+
+### Default and rows
+
+A Connection's rules have a **Default** and one row for each class. Each row follows the Default, shown as **Default · Allow** for example, or has an effect of its own.
+
+### HTTP rules
+
+An HTTP Connection can also have HTTP rules, which hold back some calls only. Each rule names methods, a path, or both, and has the effect **Ask** or **Block**.
+
+- **Methods**: any of GET, HEAD, OPTIONS, POST, PUT, PATCH and DELETE. A rule with no method matches every method.
+- **Path**: a pattern compared with the request path. The query string is not part of the path. A rule with no path matches every path, and so does `/*`.
+  - `*` matches any run of characters, `/` included. For example, `/v1/items/*` matches `/v1/items/42` and `/v1/items/42/notes`.
+  - `?` matches one character, and `[...]` matches one character from a set.
+  - To match `*`, `?` or `[` as itself, put it in brackets, such as `[*]`.
+  - Write the path decoded, for example a space and not `%20`. Phase compares paths after decoding them.
+  - A path starts with `/` and has at most 1,024 characters.
+- **Hosts**: an HTTP rule names no host. It applies on every host the Connection covers.
+
+An Ask or Block rule also matches the path in another letter case, with one trailing slash, with `;` parameters in a segment, or with a `.json` ending. An Agent cannot get past the rule by writing the path another way.
+
+### Which effect wins
+
+Phase does not check rules in a set order. For each call:
+
+1. If the [secret guard](#secret-guard) covers the call, it is blocked.
+2. Phase takes the effect of every rule that matches the call: the call's row, if the row has an effect of its own, and every HTTP rule that matches. If no rule matches, the **Default** decides.
+3. The strictest of these wins: Block, then Ask, then Allow.
+4. If the result is Ask and the Workflow has a temporary allow that matches the call, the call is allowed.
+
+When an HTTP rule is less strict than the **Default**, saving the rules in the access rules dialog gives every row on Default an effect of its own. So with rules saved in the dialog, a call that matches an HTTP rule gets the stricter of the rule and its row, and an HTTP rule can only make calls stricter.
+
+### Rules belong to one Connection
+
+A call follows only the rules of the Connection it goes through. If two of a Workflow's Connections reach the same host, the Agent can send a call through the one with fewer rules and so get past the other's Block or Ask.
+
+When approving a request would do this, the review shows a warning. See [Change Requests](/console/change-requests).
+
+## App secrets Connections
+
+An App secrets Connection gives Workflows the secrets of one App, in the Environments it covers. The Phase Console serves these secrets and checks every call itself, so a change to the rules applies from the Agent's next call. To create one, see [Connections](/console/agents/connections).
+
+You edit the rules in the same dialog. It has no HTTP rules, and each row describes a kind of secrets call:
+
+| Row | Covers |
+| --- | --- |
+| **Read** | List secrets and read their values |
+| **Create** | Add new secrets |
+| **Update** | Change secrets that exist |
+| **Delete** | Remove secrets |
+
+![The Access rules for backend secrets dialog, with the Default set to Allow, Read on Default · Allow, and Create, Update and Delete set to Ask](/assets/images/console/agents/access-rules-dialog-app-secrets.webp)
+
+- A new App secrets Connection starts as **Reads allowed, writes ask**. This applies when a member creates it, and when it comes from approving an Agent's request for an App's secrets.
+- The secret guard does not apply to App secrets Connections.
+- You can give an Agent only what you could do yourself. A change that allows a class the Connection did not allow before, or that lifts a Block from a class a temporary allow covers, needs access to the App and to every Environment the Connection covers. It also needs the **Secrets** permission for that class in the App, and for read. Making the rules stricter needs neither. Otherwise the save is refused, for example: "You don't have permission to delete secrets in 'payments', which this would let an Agent do."
+- When several of a Workflow's App secrets Connections cover the same Environment, a call is allowed if any of them allows it. If none allows it, the call asks if any of them asks. Otherwise it is blocked.
+- A Connection covers at most 20 Environments.
+
+<Note>
+  An App secrets Connection needs an App with [server-side encryption](/console/apps#enabling-sse) enabled.
+</Note>
+
+<Warning>
+  Allowing **Read** lets the Agent read secret values. Anyone who can create a token for this Agent can read these secrets with it.
+</Warning>
+
+See [App secrets](/cli/ai#app-secrets) for what an Agent can do with them.
+
+## Temporary allows
+
+A temporary allow lets one Workflow make calls that the rules answer with Ask, for a limited time. Only an approved Change Request creates one. A temporary allow:
+
+- applies to one Workflow's grant of one Connection. Other Workflows granted the same Connection still follow the rules.
+- always ends. It cannot last until revoked.
+- never lifts a Block or the secret guard. A request for a call that the rules block is refused when the Agent files it, and again if a member tries to approve it after the rules changed. On an HTTP Connection the refusal says: "This Connection's access rules block that call, and a temporary allow never changes a block. A member has to change the rules." A request for a call that the secret guard stopped is refused: "The secret guard blocks calls that mint credentials, and nothing overrides it."
+- on an HTTP Connection, covers calls that match some methods, a path or both, or every call of one class. It matches the path exactly as written, not in the looser way of Ask and Block rules. A grant can have at most 50 temporary allows that have not ended.
+- on an App secrets Connection, covers one or more classes of secrets call. When the Agent's call is refused with Ask, the request names only the refused class. The allow never lasts longer than the Workflow's access to the Connection.
+
+Approving an Agent's request for **Read and write** access to an App's secrets also gives write access as temporary allows. See [Change Requests](/console/change-requests).
+
+### How long an allow lasts
+
+The Agent can ask for 5 minutes up to your organisation's maximum, 24 hours by default. A request that names no duration asks for 1 hour by default. When you approve, you choose how long the allow lasts. Your organisation's maximum for an allow applies, 24 hours by default, and the review shows it.
+
+### Approve a temporary allow
+
+The Agent asks for an allow with an **Access change** Change Request, titled for example **Allow POST /repos/acme/backend/pulls on GitHub**. A member reviews it on the **Change Requests** page, can narrow the rule, chooses how long the allow lasts, and clicks **Approve and allow**. The Agent can retry the call at once. See [Change Requests](/console/change-requests).
+
+### See or end temporary allows
+
+1. Go to **AI Agents** → **Agents**, select the Agent, and open the **Workflows** tab.
+2. In the Workflow, hover over the Connection's row and click **Temporary allows (N)**. The button shows only while the Workflow has a temporary allow on that Connection. On an App secrets Connection whose allows end together, the button shows when they end, for example **Write access until 1 Dec 2026, 14:00**.
+3. The dialog lists each allow and when it ends. To end one now, click its **Remove** button, then **Remove** again to confirm.
+
+   ![The Temporary allows for GitHub dialog, with POST /repos/acme/backend/pulls ending in 7 hours and PUT /repos/acme/backend/pulls/1482/merge ending in 23 hours, each with a Remove button](/assets/images/console/agents/temporary-allows-dialog.webp)
+
+Once you end an allow, the rules answer the calls it covered again: on an App secrets Connection from the Agent's next call, and on an HTTP Connection once a running Phase CLI next fetches its configuration. The Agent can file another Change Request for them. Ending an allow also cancels any pending requests for temporary allows on that Workflow's Connection. Ending one needs `AgentWorkflows:update` on the Workflow and `AgentConnections:read`. It is recorded in the organisation's audit log.
+
+Temporary allows also end:
+
+- when their time runs out
+- with the Workflow's grant. If the Workflow loses the Connection and gets it again, it starts with no temporary allows.
+- when the hosts of the Connection change. Each allow was approved for the hosts that the Connection covered at the time.
+
+## Renew access
+
+A Workflow's access to a Connection can be time-limited (see [Workflows](/console/agents/workflows)). When the access ends, the Agent's calls through the Connection are refused, and the Agent can ask for a renewal with an **Access change** request. Renewed access follows the Connection's access rules, including any later change to them. To review and approve a renewal, see [Change Requests](/console/change-requests).
+
+## Secret guard
+
+The secret guard is a rule that Phase manages. It blocks the calls Phase knows create a new credential on a service, such as new API tokens or keys, or take on another identity. It is always on. No access rule, temporary allow or Change Request can lift it, and nobody can edit it, Owners included.
+
+On the Connections page, a Connection with the guard shows **Secret guard** with a lock in the **Policies** column. In the expanded row, **Managed by Phase** lists it:
+
+> Blocks the calls Phase knows create a new credential on this service, such as new API tokens or keys. The Agent can still do anything else this credential allows, so give this Connection the narrowest credential. Always on and cannot be turned off.
+
+In the Agent's **Logs** tab, a call the guard blocked shows **Secret guard** as its rule.
+
+These Connections have the guard:
+
+| Service | What the secret guard blocks |
+| --- | --- |
+| AWS | STS sessions and role assumption (`AssumeRole`, `AssumeRoleWithSAML`, `AssumeRoleWithWebIdentity`, `AssumeRoot`, `GetFederationToken`, `GetSessionToken`, `GetWebIdentityToken`). IAM access keys, login profiles, service-specific credentials, SSH public keys and signing certificates. ECR and ECR Public login tokens. EC2 key pairs and EC2 Instance Connect keys. Credentials, keys and tokens from Cognito Identity, EMR, GameLift, Lightsail, Redshift and Redshift Serverless. SageMaker presigned URLs. CodeArtifact tokens, S3 Express sessions, IoT certificates and keys, API Gateway API keys (created, or read with their values), AppSync API keys, Amazon MWAA CLI and web login tokens, Amazon Managed Grafana API keys and service account tokens, and EMR on EKS endpoint credentials. |
+| Cloudflare | User and account API tokens and rolling them, R2 temporary access credentials, Access service tokens and rotating them, Tunnel tokens and new tunnels, WARP Connector tokens, and Stream signing keys. |
+| GitHub | GitHub App installation access tokens, Actions runner registration tokens and just-in-time runner configurations (for repositories, organisations and enterprises), repository deploy keys, user SSH keys, and GitHub Enterprise Server impersonation tokens. The `/api/v3` paths of GitHub Enterprise Server are covered too. |
+| GitLab | Personal, project, group, service account and impersonation access tokens and rotating them, deploy tokens and deploy keys, pipeline trigger tokens, runner tokens and their resets, cluster agent tokens, container registry tokens, and user SSH keys. On the GraphQL API: `personalAccessTokenCreate`, `personalAccessTokenRotate`, `clusterAgentTokenCreate`, `pipelineTriggerCreate`, `runnerCreate`, `ephemeralAuthenticationToken` and `runnersRegistrationTokenReset`. |
+| Railway | On the GraphQL API: `apiTokenCreate` and `projectTokenCreate`. |
+| Supabase | New project API keys. |
+| Vercel | Access tokens, project OIDC tokens, deployment protection bypass secrets and Edge Config tokens. |
+
+On a GraphQL API every call uses the same method and path. So the guard blocks a request, or a WebSocket message to that API, that names one of the listed fields anywhere in it.
+
+A custom HTTP Connection whose hosts overlap those of one of these services gets that service's guard, except AWS's. The AWS guard names signed AWS operations, which a custom Connection cannot make. PostgreSQL, Render, App secrets Connections and custom HTTP Connections on other hosts have no secret guard.
+
+The guard covers only these calls. The Agent can still do anything else the credential allows, so give each Connection the narrowest credential.
+
+## AWS Connections
+
+Phase sorts an AWS call into a class by its HTTP method, like any other HTTP call. AWS sends most API calls as POST, deletes included. So on an AWS Connection:
+
+- **Create** decides most calls, whatever they do.
+- **Delete** covers only calls sent as DELETE, as S3 sends them.
+- A call that names an AWS action counts as **Create**, even when it is sent as GET.
+
+To hold an Agent to reading, give the Connection a read-only IAM credential. The access rules dialog of an AWS Connection always shows this note. The expanded row shows it when the rules hold anything back.
+
+![The Access rules for AWS staging dialog, with the note on how AWS calls are classed above the Default, the four rows and Add HTTP rule](/assets/images/console/agents/access-rules-dialog-aws.webp)
+
+A temporary allow on an AWS Connection names no host. Until it ends, it applies to every AWS service the Connection reaches, not only the service of the refused call.
+
+## What the Agent is told
+
+The Phase Console writes a context for each Workflow, which the Agent reads through the Phase CLI. For access rules, the context says:
+
+- for each HTTP Connection, what its rules do with each method, for example `Allowed: GET, HEAD, OPTIONS. Ask first: POST, PUT, PATCH, DELETE.` When HTTP rules cover only some paths, the line starts with "On paths with no rule of their own:" and ends with "Some paths have rules of their own." The paths are not listed.
+- that the Workflow's grant authorises the Connection, and that the credential's own permissions still apply
+- for each App whose secrets the Workflow can use: the App's name and ID, its Environments, and whether read, create, update and delete are allowed, need a member's approval, or are blocked. It also gives when a temporary allow ends, and when the access ends.
+
+The context never holds a secret. The Agent learns the rest when a call is refused. The refusal says whether the rules ask or block, and an Ask comes with the request to file. See [Workflows](/console/agents/workflows) for the rest of the context.
+
+## Names you cannot access
+
+Owners and Admins see every App. Other members see only the Apps and Environments they have access to. Across the AI Agents screens, an App secrets Connection stays listed when it covers something you cannot access, but the names you cannot access are hidden:
+
+- The App shows as **An app you can't access**, with a lock.
+- Environments you cannot access show as a count, such as **+1 more you can't access** or **1 environment you can't access**.
+- A Connection name that contains a hidden name shows as **App secrets** if you cannot access its App. If you can, it shows as the App's name followed by "secrets", such as **payments secrets**.
+
+![The Connections page seen by a Manager. A Connection on an App the Manager cannot access shows as App secrets, with An app you can't access and 1 environment you can't access, and has no Edit button, unlike backend secrets above it](/assets/images/console/agents/connection-withheld-app.webp)
+
+This limits what you can change:
+
+- You cannot edit the access rules of a Connection whose App you cannot access.
+- If you can access the App but not every Environment, you can open the rules. A change that allows more is refused: "You don't have access to every environment this covers in 'payments'." Making the rules stricter works.
+- You cannot approve an allow or a renewal for an App you cannot access ("You need access to this app to review this request."), or for Environments you cannot access ("You need access to every environment in this request to approve it.").

@@ -21,7 +21,7 @@ The Phase API is organized around [REST](https://en.wikipedia.org/wiki/Represent
 
 Supported HTTP methods are `GET`, `POST`, `PUT`, and `DELETE`. `PATCH` is not supported on any endpoint and returns `405 Method Not Allowed`.
 
-Error responses are always JSON of the form `{"error": "<message>"}`. Check out the API [errors page](/public-api/errors) for more details.
+Error responses are JSON with an `error` message, of the form `{"error": "<message>"}`. Some also carry a `code`, such as the errors listed for [Agent tokens](/public-api/secrets#errors-for-agent-tokens). Most of the Phase AI endpoints under `/v1/agents/`, which the Phase CLI uses, return `error` as an object with its own `code` and `message`. Check out the API [errors page](/public-api/errors) for more details.
 
 ## Base URL
 
@@ -50,6 +50,9 @@ All API requests must be authenticated with a bearer token in the `Authorization
 When deciding between authentication token types, you may consider:
 - **Service Account Token**: Belongs to a [Service Account](/access-control/service-accounts). Inherits the Access Control policies and Roles from a service account.
 - **Personal Access Token (PAT)**: Belongs to a human user. Inherits the Access Control policies and Roles from a user. Has access to all Apps and Environments that a particular user has access to. Will return any [Personal Secret Overrides](/console/secrets#override-a-secret-personal-secrets) you might have set for a given secret.
+- **Agent Token**: Belongs to one Workflow of an [Agent](/console/agents), and is made for the Phase CLI when an AI tool uses Phase. It has no role. What it can read and write is set by the App secrets Connections granted to its Workflow. See [Agent tokens](/public-api/secrets#agent-tokens).
+
+Agent tokens are accepted only by the secrets endpoint (`/v1/secrets`) and by the Phase AI endpoints under `/v1/agents/` that the Phase CLI uses. The dynamic secrets endpoints refuse them with `403` and the code `agent_dynamic_unsupported`. Every other endpoint refuses them with `401`. Send an Agent token as `Bearer Agent <token id>`, where the token id is the part of the token between `pss_agent:v1:` and the next `:`.
 
 Example:
 
@@ -67,6 +70,23 @@ curl https://api.phase.dev/v1/secrets/?app_id=8d8fde43-ceb6-4c92-a776-827433512f
 
 </CodeGroup>
 
+### Tokens pinned to a device
+
+A [CLI login](/access-control/authentication/cli-login) pins the token it makes to the device when **Pin this token to this device (DPoP)** is ticked. The box shows when the Phase CLI offers a device key, and is ticked by default. This works for personal access tokens, service account tokens and Agent tokens. A pinned token works only with the Phase CLI on that device: the CLI signs each request with a key kept on the device, and sends the proof in the `DPoP` header.
+
+A request that sends a pinned token without a valid proof, for example from curl, an SDK or another machine, is refused with `401`. The `WWW-Authenticate` header is `DPoP error="invalid_dpop_proof"`, so a client can tell this refusal from a token that has expired or been deleted. The message says what to do. For a personal access token or a service account token, the body repeats it under `detail`:
+
+```json
+{
+  "error": "This token is pinned to the device \"alex-macbook-pro\" and only works with the Phase CLI on that device. Run \"phase auth\" on this machine to log in again.",
+  "detail": "This token is pinned to the device \"alex-macbook-pro\" and only works with the Phase CLI on that device. Run \"phase auth\" on this machine to log in again."
+}
+```
+
+Other messages say that the proof was signed by a different device, that it is too old or from the future (check the machine's clock), or why it was rejected. For an Agent token, the body has the code `device_proof_rejected` instead of `detail`. On the Phase AI endpoints that return `error` as an object, its `code` is `device_proof_rejected` for any token they accept.
+
+To call the API from another client, use a token that is not pinned: untick the box when you approve the CLI login, or generate the token in the Console.
+
 ## Encryption Mode
 
 Certain API endpoints that allow manipulation of encrypted data such as Secrets require Server-side Encryption (SSE) to be enabled for the App. You can enable SSE for an App from the [App settings page](/console/apps#settings).
@@ -82,7 +102,7 @@ The Phase Cloud API enforces rate limiting to ensure fair usage and maintain opt
 | Enterprise | Custom |
 
 <Note>
-The rate limits are enforced per account (User or Service Account) across an organisation.
+The rate limits are enforced per account (User, Service Account or Agent) across an organisation. All tokens of an Agent share the Agent's limit, whichever Workflow they belong to.
 </Note>
 
 If you exceed the allowed number of requests within a given time frame, you will receive a `429 Too Many Requests` response. The response will include information about when you can retry your request in the `retry-after` header.

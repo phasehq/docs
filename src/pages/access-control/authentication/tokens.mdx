@@ -8,9 +8,11 @@ export const description =
 
 # Authentication Tokens
 
-Phase provides secure authentication tokens for both human users and service accounts. These tokens enable programmatic access to Phase through our API, CLI, and SDKs while maintaining strict access controls and security standards. {{ className: 'lead' }}
+Phase provides secure authentication tokens for human users, service accounts and AI Agents. These tokens enable programmatic access to Phase through our API, CLI, and SDKs while maintaining strict access controls and security standards. {{ className: 'lead' }}
 
 <DocActions /> 
+
+You can create a token in the Console, or let the Phase CLI get one through a [CLI login](/access-control/authentication/cli-login) that you approve in the Console. See [Tokens from a CLI login](#tokens-from-a-cli-login).
 
 ## Service Account Tokens
 
@@ -25,7 +27,7 @@ Follow these steps to create a new Service Account Token:
    ![Click manage service account button](/assets/images/console/access-control/service-accounts/create-new-service-tokens/3-click-manage-service-accounts.webp)
 
 2. Create New Token
-   Click the **+ Create Token** button to begin the token creation process.
+   Click the **Create token** button to begin the token creation process.
    ![Click create a new service account token button](/assets/images/console/access-control/service-accounts/create-new-service-tokens/4-click-create-new-token.webp)
 
 3. Configure Token Settings
@@ -61,7 +63,7 @@ Follow these steps to create a new Personal Access Token:
    ![Authentication tab](/assets/images/console/access-control/tokens/user/2-authentication-tab.webp)
 
 2. Create New Token
-   Click the "Create New Token" button to start the token creation process.
+   Click the **Create token** button to start the token creation process.
    ![Create New Token](/assets/images/console/access-control/tokens/user/3-click-create-new-token.webp)
 
 3. Configure Token Settings
@@ -82,3 +84,90 @@ Shown as **API token** in the Console. The REST API token is an alternative auth
 
 Save this token securely - it's required for API authentication.
 ![Copy REST API Token](/assets/images/console/access-control/tokens/user/6-copy-rest-api-token.webp)
+
+## Agent tokens
+
+An Agent token signs the Phase CLI in as an [Agent](/console/agents) and one of its Workflows, for use with [Phase AI](/cli/ai). It starts with `pss_agent:v1:`.
+
+Each Agent token is tied to one Workflow. It can call only the Phase AI endpoints for that Workflow, which the Phase CLI uses to load its Connections and context, report its events and file requests. It can also use the secrets of the Apps whose [Connections](/console/agents/connections) are granted to that Workflow. Agent tokens cannot be used offline. All the tokens of one Agent share one API rate limit.
+
+You can get an Agent token in two ways:
+
+- Approve a [CLI login](/access-control/authentication/cli-login) and choose **Agent**. This token can be pinned to the device.
+- [Generate one in the Console](#generate-an-agent-token), then paste it at the prompt of `phase auth --mode token`. This token is never pinned to a device.
+
+### Agent token list
+
+Agent tokens are listed on the Agent's **Tokens** tab: **AI Agents** → the Agent → **Tokens**. The table has the columns **Token** (name and ID), **Workflow**, **Created**, **Last used** and **Expires**. A pinned token also shows the device it is pinned to. The list shows the Agent's tokens for the Workflows you can see, whoever made them. Expired tokens stay in the list until you revoke them.
+
+![Release bot's Tokens tab, with the ci-runner token for the Releases Workflow pinned to the device ci-runner](/assets/images/console/access-control/tokens/agent-tokens-tab.webp)
+
+To revoke a token, hover its row and click **Revoke**, then click **Revoke** in the **Revoke Agent token** dialog. The token stops working at once, wherever it is in use.
+
+Viewing the list needs `AgentTokens:read`. Revoking a token needs `AgentTokens:delete` and access to the token's Workflow.
+
+### Generate an Agent token
+
+1. Open the Agent and click **Generate token** next to its tabs. The Agent's card on **AI Agents** → **Overview** also has **Generate token**. The button shows only while the Agent is enabled, and only if your role can create Agent tokens and you can access at least one of the Agent's Workflows.
+2. Keep the suggested **Token name** or enter your own, up to 64 characters. Choose the **Workflow**, and choose when the token **Expires**: **No expiry** (the default), **24 hours**, **7 days**, **30 days**, or **Custom** for a date. A custom expiry lasts through the day you choose.
+3. Click **Generate token**.
+
+   ![The Generate agent token dialog with a suggested token name, the Backend Workflow, and 30 days chosen under Expires](/assets/images/console/access-control/tokens/generate-agent-token.webp)
+
+4. Copy the token, then click **Done**. It is shown only once, and the dialog stays open until you copy it. Paste it only into the Phase CLI prompt, never into an AI chat. The dialog also shows the commands to sign the CLI in and to install the Phase skill for the Agent's harness.
+
+Generating a token needs `AgentTokens:create` and access to the Workflow. The token then works only while you also hold `AgentSessions:create`.
+
+### When an Agent token stops working
+
+An Agent token works only while the member who made it can still run its Workflow: their role has `AgentSessions:create`, and they are assigned to the Workflow or are an `Owner` or `Admin`. Phase checks this each time the token is used. See [Role changes and Agent tokens](/access-control/roles#role-changes-and-agent-tokens).
+
+Phase retires a token for good when:
+
+- a member revokes it
+- its Workflow or its Agent is deleted
+- the member who made it is removed from the Agent or from the Workflow
+- the member who made it is given another role, or their role's permissions are edited, so that they can no longer run the Workflow
+- the member who made it leaves or is removed from the organisation, is deprovisioned by SCIM, or deletes their account
+
+A retired token is removed from the **Tokens** tab and does not work again, even if the access comes back. Make a new token.
+
+Phase refuses a token, without retiring it, while:
+
+- it is past its expiry
+- its Agent is disabled. The token works again when the Agent is enabled.
+- the organisation is scheduled for deletion
+- it is pinned to a device and the request has no valid proof from that device
+- on `Enterprise`, the call comes from an address that the organisation's global network policies do not allow. See [Network](/access-control/network#ai-agents).
+
+When a token is retired or has expired, get a new one: sign the CLI in again with `phase auth`, or [generate a token](#generate-an-agent-token) in the Console.
+
+## Tokens from a CLI login
+
+When you approve a [CLI login](/access-control/authentication/cli-login), the Console makes a personal access token, a service account token or an Agent token, as you choose on the approval page. You also choose its name and expiry, whether it is [pinned to the device](#tokens-pinned-to-a-device) when the CLI offers a device key, and, except for an Agent token, whether it has [offline access](#offline-access). An older Phase CLI opens the earlier login page, which makes only a personal access token, never pinned and with offline access.
+
+The token is listed with the other tokens of its kind, and you delete or revoke it there like any other token. The audit log records it as created by the member who approved the login. Agent token events are on the audit log's **All** tab, not under **Tokens**.
+
+## Tokens pinned to a device
+
+A token made by a CLI login with **Pin this token to this device (DPoP)** ticked works only with the Phase CLI on that device. Token lists mark it with a green tick and the device name, for example **Pinned to alex-macbook-pro (DPoP)**. The mark appears in the **Personal Access Tokens** list, in a service account's **Access Tokens** list, and on an Agent's **Tokens** tab. Hover the mark to see the device's model, chip and OS, the kind of key the CLI reported, and a short fingerprint of the device key.
+
+![Personal Access Tokens in Acme: alex@alex-macbook-pro, pinned to alex-macbook-pro (DPoP), and deploy-scripts, which is not pinned](/assets/images/console/access-control/tokens/pinned-personal-access-token.webp)
+
+A pinned token used anywhere else is refused with HTTP 401: on another machine, in an SDK, in the Kubernetes operator, or in a direct REST API call. The message says what to do, for example:
+
+```text
+This token is pinned to the device "alex-macbook-pro" and only works with the Phase CLI on that device. Run "phase auth" on this machine to log in again.
+```
+
+A pin cannot be removed or changed. To use a token somewhere else, delete or revoke it and make a new token that is not pinned.
+
+## Offline access
+
+Each personal access token and service account token has an offline access setting. It tells the Phase CLI whether it may keep the token's key share on the machine, which [offline mode](/cli/commands#offline-mode) needs.
+
+- You set it with **Enable offline access** when you approve a [CLI login](/access-control/authentication/cli-login). It is ticked by default.
+- Tokens made in the Console's create dialogs have offline access.
+- Agent tokens never have offline access.
+
+Token lists do not show the setting.

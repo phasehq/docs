@@ -108,7 +108,7 @@ Here's a quick video demo:
 
 ## Global Network Policies
 
-Global Network Policies allow you to enforce network access restrictions across your entire organization. When enabled, these policies apply to all users and service accounts that don't have an explicit network access policy attached.
+Global Network Policies allow you to enforce network access restrictions across your entire organization. They are available on the `Enterprise` plan. When enabled, they apply to every user and service account. A user or service account with its own policy can connect from any address that its own policy or a global policy allows.
 
 ### Enforcing a Global Network Policy
 
@@ -157,3 +157,19 @@ REST API example:
 ```json
 {"error":"Access denied: a network access policy restricts access from your IP address."}
 ```
+
+## AI Agents
+
+Calls made with an [Agent](/console/agents) token are checked only against the organisation's global policies. The policies attached to the member who made the token do not apply. Phase enforces global policies on the `Enterprise` plan only.
+
+| Call | Allowed from | Checked on |
+|------|--------------|------------|
+| An Agent token, for example from the Phase CLI's proxy | An address in any global policy | `Enterprise` |
+| Your own CLI login, running a Workflow | An address in any of your own policies or, on `Enterprise`, in any global policy | `Pro` and `Enterprise` |
+| The AI Agents and Change Requests pages in the Phase Console | An address in any of your own policies or, on `Enterprise`, in any global policy | `Pro` and `Enterprise` |
+
+When no policy applies to a call, it is allowed from any address.
+
+<Warning>
+On the `Pro` plan, no network access policy applies to calls made with Agent tokens, and global policies are not available. On `Enterprise`, Agent tokens work from any address until a global policy is enabled, even when the token maker's own policy limits where they can connect from. To limit where Agent tokens work, enable a global policy. An address listed only in the maker's own policy then does not work for their Agent tokens.
+</Warning>

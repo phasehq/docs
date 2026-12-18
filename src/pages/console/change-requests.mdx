@@ -1,0 +1,396 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description = 'Review the Change Requests that AI Agents file, and approve or deny them: Connections, credentials, access, App secrets and Workflow context.'
+
+<Tag variant="small">CONSOLE</Tag>
+
+# Change Requests
+
+A Change Request asks a member to approve a change before Phase makes it. AI Agents file them: an Agent never gives itself access and never supplies a secret value, so when its Workflow needs something only a member can give, such as a Connection, more time, or an App's secrets, the Agent files a Change Request. Members review each request on the **Change Requests** page and approve or deny it. Approving carries out the change the dialog shows, with any edits you made.
+
+<DocActions />
+
+<Note>
+  Change Requests come from AI Agents, which are in Beta in the Phase Console.
+</Note>
+
+## How Change Requests work
+
+An Agent files a Change Request through the Phase AI control API when its Workflow needs:
+
+- a Connection to a service, or a new credential for one
+- a new or changed custom HTTP Connection, or a new secret for one
+- one kind of call that a Connection's access rules answer with **Ask**
+- more time on access that is ending or has ended
+- access to an App's secrets
+- a change to the Workflow's context
+- one of its Connections removed
+
+The Agent shows you a link to the request and waits for your answer. How Agents file requests, and how they react to your answer, is in [Requests and approvals](/cli/ai#requests-and-approvals) and the [control API reference](/cli/ai/control-api#requests).
+
+Each request belongs to one Workflow of one Agent. A request is **Pending** until a member approves or denies it, it expires, or it is cancelled. It is then **Approved**, **Denied**, **Expired** or **Cancelled**.
+
+## The Change Requests page
+
+Click **Change Requests** in the sidebar. The item shows when your role has `AgentRequests:read`.
+
+The page lists your requests:
+
+- requests on Workflows you are assigned to
+- requests on Agents you created
+- requests you were asked to review
+
+Pending requests come first, newest first. Below a **Resolved** divider come the others, newest first. Pending cards are always open. A resolved card shows only its status, when it was resolved and by whom: click **Details** to open it.
+
+![The Change Requests page seen by an Owner: the sidebar item counts 7 pending requests and links to the five newest, and the newest pending request, a Connection setup from Release bot, comes first](/assets/images/console/change-requests/change-requests-page.webp)
+
+Owners and Admins are not assigned to Workflows, so this list shows them only the requests on Agents they created and the requests they were asked to review. The sidebar count leaves out the rest too. To find every pending request, turn on **Pending requests** on **AI Agents** → **Overview**, or open an Agent's **Workflows** tab, which lists every pending request on its Workflows that you can read. Each has a **Review** link. An Agent's **Overview** tab shows up to three of its pending requests.
+
+The page checks for changes every 10 seconds while the browser tab is visible. **Refresh** checks now. The list loads 15 requests at a time: click **Load more** at the bottom for more. It shows at most the latest 200 requests. To see older ones, filter by status.
+
+### Filter
+
+Click **Filter**:
+
+- Under **Review**, **Asked of you** shows only the requests someone asked you to review.
+- Under **Status**, pick **Pending**, **Approved**, **Denied**, **Expired** or **Cancelled**. Click it again to clear it.
+- **Reset filter** clears both.
+
+![The Filter menu with Asked of you and the Pending status selected, over a pending request that Priya Shah was asked to review](/assets/images/console/change-requests/change-requests-filter.webp)
+
+### Pending requests elsewhere
+
+The Console also counts the pending requests that wait on you: those on your list that your role lets you approve or deny.
+
+- The **Change Requests** sidebar item shows their number and links to the five newest. When there are more, **All pending** opens the page.
+- The browser tab title starts with their number, and the tab icon changes.
+
+A packaged service Connection that waits for its credential shows on **AI Agents** → **Connections** with a **Requests** button, which opens the **Change Requests** page.
+
+### Links from an Agent
+
+When an Agent files a request, it shows you a link to it. The link opens the **Change Requests** page with that request first, highlighted. If you can approve it, the review dialog opens by itself. A link opens the request even when it is not on your list, as long as you can read it.
+
+Agents' links point to `/<org>/agents/requests`. That address redirects to `/<org>/requests`, the page's own address, and keeps the request in the link.
+
+## Read a request
+
+Each card shows:
+
+- the Agent's tool icon, a title and the status
+- a trail of links: Agent, Workflow, and the Connection when there is one. The Connection shows only if your role can read Connections.
+- **Request**: the kind of request, such as **Access change**
+- **Connection**, or **App** for App access that is not approved yet. A Context update shows neither.
+- **Created**, **Expires** (or **Expired** or **Resolved**) and **Reviewers**
+- **Agent's note**
+- **Requested change**: what approving does, as a diff or a summary
+
+Phase writes the title from what approving does, for example **Allow POST /v1/refunds on Stripe API** or **Read secrets in backend (Development, Production)**. A request for a packaged service has no such action: its card is headed **Connection setup** or **Credential update**, and shows **Integration** and **Credential name from the Agent** (**Credential** once approved) in place of **Request** and **Connection**. A title the Agent sent is never shown on the card: Phase keeps it for the organisation's audit log.
+
+![The pending Access change request Allow POST /v1/refunds on Stripe API, with its trail, details, reviewer, the Agent's note and the requested change](/assets/images/console/change-requests/change-request-card.webp)
+
+### What the Agent wrote
+
+Parts of a request are the Agent's own words:
+
+- **Agent's note**, which says why it asks. Requests for a packaged service must have one; other requests may.
+- **Credential name from the Agent**
+- the refused call on an allow request, shown as **The refused call, as the Agent reports it**
+- a Connection definition or a Workflow context that it proposes
+
+Phase checks that the change itself is allowed before the request is filed, and refuses a note or title that looks like it holds a credential. It does not check that the Agent's reasons are true. The note is shown as Markdown without raw HTML: links show as text followed by their address, and an image shows as "Image omitted" followed by its alt text.
+
+<Warning>
+  Treat the Agent's note as a claim, not a fact. An Agent can be steered by what it reads, such as a web page, an issue or a file in a repository. Decide on the change in **Requested change**, and approve only what the task needs.
+</Warning>
+
+### Names you cannot access
+
+If a request is about an App or Environments you cannot access, the Console hides their names: in the title, in the details, in the Agent's note and in the resolution. You see **An app you can't access**, **+N more you can't access**, or "Not shown: this names an app or environment you can't access."
+
+### Resolved requests
+
+Click **Details** on a resolved card to see what happened:
+
+- **Applied action**, except for a packaged service: what was carried out. **Edited by the reviewer** shows when the approver changed the request.
+- for a packaged service, the credential it was resolved with
+- for access, what was asked and what was granted, for example "Asked for 1 hour. Granted 8 hours, until …", "Granted until revoked." or, for a renewal of access that has no end, "Access stays until revoked."
+- "Approved with a signed-in Console session.", except for a packaged service
+- **Approved by**, **Denied by** or **Cancelled by**
+- **Resolution**: the note the member left for the Agent
+
+![An approved App access request with the applied action, the Edited by the reviewer badge, the access asked for and granted, who approved it and the resolution](/assets/images/console/change-requests/change-request-approved.webp)
+
+## Approve a request
+
+A pending card ends with **Deny** and an approve button: **Review and approve** for most requests, **Set up Connection** or **Update credentials** for requests about a packaged service.
+
+1. Read the card: the trail, the **Agent's note** and the **Requested change**.
+2. Click the approve button. The dialog says which Agent and Workflow asked.
+3. Check the change. Some requests can be edited first: each section below says how.
+4. For a request that ends in access, set **Grant access for** (see [Durations](#durations)).
+5. If you want, write a note in **Note to the Agent (optional)**. The Agent reads it, so Phase refuses a note that looks like it holds a credential.
+6. Click the button at the bottom of the dialog.
+
+The Agent gets the result and your note the next time it checks the request. Phase checks your permissions again at the moment you approve.
+
+If another member decides the request, or it is cancelled or expires, while your dialog is open, the dialog closes the next time the page checks for changes. Approving before then fails with an error.
+
+If what the request is about changed after it was filed, for example the access ended, the Connection was edited or a member removed the access, approving fails with an error that ends "start a new request". Deny it. If the Agent asks again for the same thing and Phase accepts the new ask, Phase cancels the old request and files a new one. Once a Workflow no longer has a Connection, its Agent can only ask to [renew](#renew-access) it, so other requests on that Connection stay pending until a member denies them or they expire.
+
+## Connection requests
+
+These requests set up, change or remove [Connections](/console/agents/connections).
+
+### Set up a packaged service Connection
+
+The Agent asks for a service that Phase packages, such as GitHub or AWS, and names the credential it needs. The card is headed **Connection setup** and shows the **Integration**, the **Credential name from the Agent**, and how long the access is asked for. Filing the request adds a Connection with that name to the **Connections** page, waiting for its credential.
+
+1. Click **Set up Connection**.
+2. Under **Third-party credentials**, pick a saved credential. The list holds the saved credentials that fit the provider the Agent asked for. Those of exactly that provider are marked **Recommended**.
+3. If none fits, open the list and click **Add integration** at the bottom to save a new credential. Its name starts as the Agent's credential name. This needs `IntegrationCredentials:create`.
+4. Set **Grant access for**.
+5. Click **Complete setup**.
+
+![The Set up Connection dialog for Release bot's GitHub request, with the credential picker open on a GitHub credential marked Recommended, and Add integration](/assets/images/console/change-requests/change-request-set-up-connection.webp)
+
+The Connection becomes active with the credential you picked, and the Workflow gets access to it for the time you chose. The credential stays in the Phase proxy: its values are never copied into the Agent's configuration. The Connection keeps the name the Agent gave.
+
+If the request is denied, expires or is cancelled, Phase removes the waiting Connection.
+
+### Update a packaged service credential
+
+The Agent reports that the credential behind a packaged service Connection does not work, for example because a permission is missing or the key expired. The card is headed **Credential update**. The Agent can only name the credential in use: you choose the replacement.
+
+1. Click **Update credentials**.
+2. Under **Third-party credentials**, pick the replacement.
+3. Click **Update credentials**.
+
+There is no duration: the Workflow's access stays as it is. The new credential applies to every Workflow granted the Connection.
+
+### Add a custom HTTP Connection
+
+The Agent proposes a Connection to an HTTP API, from a definition or from a preset such as Sentry. The kind is **Connection setup**, and the title is **Add Connection:** followed by the proposed name, such as **Add Connection: Sentry**. **Requested change** shows the proposal under **Name**, **Allowed hosts**, **Where the secret goes**, **Fields** and **Settings**. Agents never set a secret: approving asks you for it.
+
+1. Click **Review and approve**.
+2. Check the definition under **Requested by the Agent**.
+3. Set **Grant access for**.
+4. To change the definition, click **Edit request**, which shows the Connection form. Once you change something, the section heading reads **Your edits**, with an **Edited** badge. **Reset to the request** brings back what the Agent asked for.
+5. Under **Secret**, enter the value. It is encrypted in your browser before it is sent. At runtime, the Phase proxy of anyone who runs a Workflow granted this Connection receives it.
+6. Click **Approve and create**.
+
+![The review dialog of the Add Connection: Sentry request, with the requested definition, Grant access for set to 24 hours, Edit request and the empty Secret section](/assets/images/console/change-requests/change-request-add-custom-connection.webp)
+
+The new Connection has no access rules, and the Workflow gets access to it. Approving fails if the Connection would export an environment variable that another custom HTTP Connection of the Workflow already exports. The error names both: rename the variable with **Edit request**, or remove the other Connection from the Workflow first. If another of the Workflow's Connections covers the same hosts with Block or Ask rules, an [override warning](#override-warnings) shows. If the form cannot edit the requested definition, the dialog says so: approve it as filed, or deny it with a note that says what to change.
+
+### Change a custom HTTP Connection
+
+The Agent asks to change a custom HTTP Connection its Workflow has. The kind is **Connection change**, with a title such as **Change hosts on Stripe API**, **Change where Stripe API sends its secret**, **Change Stripe API** or **Rename Stripe API**. **Requested change** compares the Connection as it is with what is asked. Below it, the card lists every Workflow granted the Connection: the change applies to all of them.
+
+1. Click **Review and approve**.
+2. Check the diff. **Edit request** and **Reset to the request** work as for a new Connection.
+3. If the change affects where or how the secret is sent, for example new hosts, the dialog asks for the secret again: enter it under **Secret**.
+4. Click **Approve change**.
+
+When the hosts that receive the secret change, the temporary allows on the Connection end. The override warning covers only the hosts that the change adds. As for a new Connection, approving fails if the change would export an environment variable that another custom HTTP Connection of one of those Workflows already exports.
+
+### Enter a new secret for a custom HTTP Connection
+
+The Agent reports that a custom HTTP Connection's secret does not work. The kind is **Credential update**, and the title is **Update the secret for** followed by the Connection's name. The request carries no value, and the definition does not change.
+
+1. Click **Review and approve**. The dialog shows the hosts the secret is sent to.
+2. Enter the new value. The stored value is never shown.
+3. Click **Update secret**.
+
+### Remove a Connection from a Workflow
+
+The Agent asks to give up one of its Workflow's Connections. The kind is **Connection removal**, with a title such as **Remove Stripe API from Default**. Click **Review and approve**, then **Approve removal**. Only this Workflow loses access. The Connection and its other Workflows keep it.
+
+## Access requests
+
+These requests change how far a Workflow's access reaches, or for how long. See [Access rules](/console/agents/access-rules) for what Allow, Ask and Block do.
+
+### Allow a call the rules answer with Ask
+
+When a Connection's access rules answer a call with **Ask**, the call is refused and the Agent can ask for a temporary allow. The kind is **Access change**, with a title such as **Allow read calls on Stripe API** or **Allow POST /v1/refunds on Stripe API**. It shows:
+
+- **The refused call, as the Agent reports it**: **Method and host**, **Path** and **Kind of call**. These are the Agent's words.
+- **Rule that would be added**
+- how long the allow is asked for, the Connection's rules now, and how many temporary allows are in force
+
+An allow names no host, so the review warns when it reaches further than the refused call:
+
+- On an AWS Connection: "This rule names no host. Until it ends, it applies to every AWS service this Connection reaches, not just the host of the refused call."
+- On a custom HTTP Connection with several hosts, or a host rule that covers subdomains, it lists every host the allow applies on.
+- On a custom HTTP Connection, if the Agent named a host the Connection does not cover: "The Agent named a host this Connection does not cover. The rule below does not depend on it."
+
+To approve it:
+
+1. Click **Review and approve**.
+2. To change the rule, click **Narrow the rule**. Under **Allow**, choose **Calls matching a method and path** and pick **Methods** or enter a **Path**, or choose **Every call of one kind** and pick a **Kind of call**. **Reset to the request** brings back the Agent's rule.
+3. Set **Grant access for**. An allow always ends, so **Until revoked** is not offered.
+4. Click **Approve and allow**.
+
+![The review dialog of the Allow POST /v1/refunds on Stripe API request, with Narrow the rule open on POST and the path /v1/refunds, and Grant access for set to 1 hour](/assets/images/console/change-requests/change-request-allow-dialog.webp)
+
+Phase approves the rule you set. It does not compare it with the Agent's rule, so make sure yours lets no more through than the task needs.
+
+What Phase enforces:
+
+- An allow lifts an Ask, never a Block. A call the rules block cannot be asked for: a member has to change the rules.
+- The [secret guard](/console/agents/access-rules) always wins: calls that mint credentials can never be allowed.
+- An allow lasts at most the organisation's maximum, 24 hours by default, and ends on its own.
+- A Workflow's access to one Connection holds at most 50 temporary allows at a time.
+- When a member ends one of a Workflow's temporary allows on a Connection early, the Workflow's pending allow requests on that Connection are cancelled. Removing the Workflow's access to the Connection does not cancel them, and they can then no longer be approved.
+
+On an App secrets Connection, the request names kinds of secrets calls, such as create, update and delete, and the App and Environments they apply to. It cannot be narrowed. To approve it, you need access to the App and its Environments, and the matching **Secrets** permissions.
+
+### Renew access
+
+The Agent can ask to renew access to a Connection its Workflow has now, or had in the last 30 days, for example when time-limited access is ending or has ended. The kind is **Access change**, and the title is **Renew access to** followed by the Connection's name. It shows:
+
+- **Connection**
+- **Access now**: **Active**, **Expired**, **Revoked** (a member ended it) or **No grant**, with when it ends or ended
+- **Requested for**
+- **App** and **Environments**, for an App secrets Connection
+- **Access**: the Connection's rules, which the renewed access runs under
+
+Click **Review and approve**, set **Grant access for**, and click **Approve renewal**.
+
+A renewal never shortens access: if the access already runs longer, or has no end, it stays as it is. If a member removed the access after the request was filed, approving fails.
+
+### Access to an App's secrets
+
+The Agent asks to read, or to read and write, secrets in some Environments of an App. The kind is **Connection setup**, with a title such as **Read secrets in backend (Development, Production)** or **Read and write secrets in backend (Development)**. It shows the **App**, the **Environments**, the **Access** and how long it is asked for, and says what approving does:
+
+- "Approving reuses the Connection …, whose access rules apply.", when an App secrets Connection already covers exactly these Environments with the default rules
+- "Approving creates a Connection for these environments: reads allowed, writes ask.", when none does
+- "Approving reuses a Connection that covers exactly these environments, or creates one.", in the dialog, when you can approve only some of the Environments, or you edit a request that would reuse a Connection
+
+<Note>
+  Agents can use only Apps with server-side encryption (SSE) enabled. An Agent cannot ask for an App without it. See [Enabling SSE](/console/apps#enabling-sse).
+</Note>
+
+1. Click **Review and approve**.
+2. Under **Environments**, untick any you do not want to give. At least one stays ticked.
+3. Under **Access**, choose **Read**, or **Read and write**.
+4. Set **Grant access for**.
+5. For **Read and write**, set **Write access ends after**. Write access lasts at most the organisation's maximum, 24 hours by default, and never longer than the access itself.
+6. Click **Approve access**.
+
+![The review dialog of an App access request for backend (Development, Production) with Read and write chosen, Write access ends after set to 1 hour, and an override warning that names backend secrets](/assets/images/console/change-requests/change-request-app-access-dialog.webp)
+
+Anyone who can create a token for this Agent can read these secrets with it.
+
+A new App secrets Connection is named after the App and its Environments, for example **backend secrets (Development, Staging)**. Reads are allowed and writes ask. **Read and write** lets creates, updates and deletes through until write access ends. After that, writes are answered with Ask again.
+
+To approve, you need `AgentConnections:read`, and `AgentConnections:create` when a new Connection is needed. You also need access to the App and to each Environment you approve, the **Secrets** read permission, and for **Read and write** the create, update and delete permissions too.
+
+#### Approve part of a request
+
+If you can access only some of the Environments, the dialog lists those, followed by **+N more you can't access**. Approving covers the Environments you leave ticked. Phase then files a new pending request for the Environments you cannot access, so that a member who can access them decides. The new request has Phase's title and no note from the Agent. Environments you untick yourself are not asked for again.
+
+![The same App access request seen by a member who cannot access Production: the dialog lists only Development, followed by +1 more you can't access](/assets/images/console/change-requests/change-request-partial-app-access.webp)
+
+If you cannot access the App, or none of the Environments in the request, the dialog says which access you need, and you cannot approve it. You can untick Environments and choose either access level, including **Read and write** when the Agent asked for **Read**. You cannot add Environments or pick another App.
+
+## Workflow context updates
+
+The Agent asks to replace its Workflow's context, the notes it reads for that Workflow (see [Workflows](/console/agents/workflows)). The kind is **Context update**, and the title is **Update the context of** followed by the Workflow's name. It shows a line diff of the current context against the Agent's text, with how many lines are added and removed.
+
+<Warning>
+  This is text an Agent wrote. Once approved, it is saved to the Workflow and the Agent reads it as its own notes. Read every line, and remove what you do not want kept.
+</Warning>
+
+1. Click **Review and approve**.
+2. To change the text, click **Edit request**. The counter shows how many of the 16,384 characters you use. **Reset to the request** brings back the Agent's text.
+3. Click **Approve context change**.
+
+![The review dialog of the Update the context of Backend request, with the line diff against the current context showing 5 added lines](/assets/images/console/change-requests/review-context-update.webp)
+
+The approved text replaces the whole context. The Workflow then shows you as the member who last changed it. If the context changed after the Agent filed the request, approving fails, and the Agent must file a new one.
+
+## Durations
+
+Requests that end in access take a duration: a packaged service setup, a new custom HTTP Connection, an allow, a renewal and App access. Credential updates, Connection changes, new secrets, removals and context updates take none.
+
+- An Agent may ask for 5 minutes up to the organisation's maximum, 24 hours by default.
+- If the Agent names no duration, the request asks for the organisation's default, 1 hour by default. The dialog then says, for example, "The Agent asked for 1 hour."
+- **Grant access for** starts at what was asked. The choices are **1 hour**, **8 hours**, **24 hours**, **7 days**, **Custom** (a number of minutes, hours or days) and **Until revoked**. **As requested** comes first when the request asked for another length.
+- What you grant lasts at least 5 minutes and at most 3,650 days. For longer, choose **Until revoked**.
+- An allow, and write access to an App's secrets, always end, and last at most the organisation's maximum.
+
+The pending card says how long the access is asked for. Once approved, it says what was asked and what was granted, with the end date. When access ends, the Agent's calls are refused, and it can ask to [renew](#renew-access) within 30 days.
+
+## Override warnings
+
+The Agent chooses which Connection each call goes through. A new or wider Connection can therefore get around the Block or Ask rules of another Connection of the same Workflow that covers the same hosts, or the same Environments of an App. When approving would do that, a yellow warning names the Connection and the rule, for example:
+
+> Approving this overrides a block: Stripe API blocks delete calls on api.stripe.com. The new Connection has no access rules.
+
+The warning shows on the card and in the dialog for new custom HTTP Connections, changes to custom Connections (for the hosts the change adds only) and App access. On App access it follows the Environments and access you choose. If your role cannot read Connections, it says "Approving this overrides a restriction on a Connection you can't access."
+
+The warning does not stop you from approving. To keep the rule, edit the request so that it no longer covers those hosts or Environments, or deny it with a note that says why.
+
+## Ask for review
+
+You can put a pending request in front of members who can approve it.
+
+1. On the card, next to **Reviewers**, click **Ask for review**, or **Edit** when someone was already asked.
+2. Tick up to 10 members. The list shows the members who could approve this request, and anyone already asked.
+3. Click **Save**.
+
+![The Ask for review dialog listing the three members who can approve the request, with Jordan Kim and Priya Shah ticked](/assets/images/console/change-requests/change-request-ask-for-review.webp)
+
+The members you ask find the request under **Filter** → **Asked of you**, and in the pending count in their sidebar. Phase sends them no email. Asking gives no access, and anyone else who can approve the request still can. Anyone who can read the request can ask, while it is pending. Changes to reviewers are recorded in the organisation's audit log.
+
+## Deny a request
+
+1. On the pending card, click **Deny**.
+2. If you want, write a note in **Note to the Agent (optional)**, for example what to ask for instead.
+3. Click **Deny**.
+
+The Agent gets a denied result with your note, or with "Denied in the Phase Console." when you leave it empty, and can ask for something else. For one hour, the same ask from the Agent gets this denial back without reaching a member.
+
+## Who can approve or deny
+
+To approve or deny any request, your role needs `AgentRequests:update` and update access to the Workflow: `AgentWorkflows:update` and an assignment to the Workflow, or the Owner or Admin role. That is enough to deny. To approve, each kind of request needs more:
+
+| Request | Button in the dialog | Also needs |
+| --- | --- | --- |
+| Set up a packaged service Connection | **Complete setup** | `IntegrationCredentials:read`, `AgentConnections:create` |
+| Update a packaged service credential | **Update credentials** | `IntegrationCredentials:read`, `AgentConnections:update` |
+| Add a custom HTTP Connection | **Approve and create** | `AgentConnections:create` |
+| Change a custom HTTP Connection | **Approve change** | `AgentConnections:read`, `AgentConnections:update` |
+| Enter a new secret | **Update secret** | `AgentConnections:read`, `AgentConnections:update` |
+| Remove a Connection | **Approve removal** | `AgentConnections:read` |
+| Allow a call | **Approve and allow** | `AgentConnections:read`. On an App secrets Connection, access to the App and its Environments and the matching **Secrets** permissions. |
+| Renew access | **Approve renewal** | `AgentConnections:read`. On a packaged service Connection, `IntegrationCredentials:read`. On an App secrets Connection, access to the App and its Environments and the **Secrets** permissions its rules allow. |
+| Access to an App's secrets | **Approve access** | See [Access to an App's secrets](#access-to-an-apps-secrets). |
+| Update a Workflow's context | **Approve context change** | Nothing more |
+
+With the default roles:
+
+| Role | Change Requests |
+| --- | --- |
+| Owner, Admin | Approve and deny any request |
+| Manager | Approve and deny requests on Workflows they are assigned to |
+| Developer | Read requests, and file and cancel them from the Phase CLI. Cannot approve or deny. |
+| Service | No access |
+
+The card checks most of the permissions above: when one is missing, the card says so, and only **Deny** shows. The others, and access to an App or its Environments, are checked in the dialog or when you approve. Custom roles can grant these permissions one by one: see [Roles](/access-control/roles).
+
+## After a request is filed
+
+- **Expiry.** A request waits 7 days for a member, then becomes **Expired**. **Expires** on the card shows when.
+- **Limit.** A Workflow can have at most 20 pending requests. Phase refuses more until some are decided.
+- **Repeats.** If the Agent asks the same thing while a request is pending, it gets that request back, and no second card appears. After a denial, the same ask gets the denial back for one hour. After an approval, the same ask files a new request, except a packaged service setup, whose approval answers it while the access lasts.
+- **Cancellation.** Phase cancels a pending request when its Agent, Workflow or Connection is deleted. When a member ends one of a Workflow's temporary allows on a Connection early, Phase also cancels the Workflow's pending allow requests on that Connection. When the Agent asks again for something that changed since it first asked, and Phase accepts the new ask, Phase cancels the old request and files a new one. An Agent, or a member's own login on the Phase CLI, can cancel a pending request through the control API. **Cancelled by** shows when a member cancelled it.
+- **Clean-up.** When a packaged service setup is denied, expires or is cancelled, Phase removes the Connection that was waiting for its credential.
+
+Phase records these in the organisation's audit log: requests a member files with their own login on the Phase CLI, approvals, denials, cancellations through the control API, and changes to reviewers. A cancellation made with an Agent's token is recorded under the member who created the token, with the Agent named. Requests that an Agent files, expiries and cancellations that Phase makes itself are not recorded there.
+
+## Self-hosting
+
+The links that Agents show for their requests start with the first origin in [`ALLOWED_ORIGINS`](/self-hosting/configuration/envars#additional-environment-variables). Keep your Console's URL first in that list.

@@ -15,7 +15,13 @@ const resources = [
     name: 'Personal Access Token (PAT)',
     description: 
       'Access tokens that belong to human users, inheriting their permissions and access levels. Ideal for development workflows, testing, and accessing personal secret overrides. These tokens provide the same access as the user who created them.',
-  }
+  },
+  {
+    href: '/access-control/authentication/tokens#agent-tokens',
+    name: 'Agent Token',
+    description:
+      'Access tokens that belong to an AI Agent and one of its Workflows. The Phase CLI uses them for Phase AI. They can use only the secrets of Apps whose Connections are granted to that Workflow.',
+  },
 ]
 
 export function ProgrammaticAuth() {

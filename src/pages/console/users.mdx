@@ -78,10 +78,12 @@ Remember: Your `sudo` password is a critical security measure. Always use a stro
 
 You can add a user as an Organisation member by inviting them from the [Organisation members](/console/organisation#members) screen.
 
-To invite a new member, click on the "Add a member" button, enter the email of the user you wish to invite. An email invite with a link to join your organisation will be sent to their email address. 
+To invite a new member, click **Add members** and enter the email of the user you wish to invite. An email invite with a link to join your organisation will be sent to their email address. 
 You will also be shown an invite link that can be copied and shared if required.
 
 ![invite user](/assets/images/console/users/users-invite.webp)
+
+Each pending invite takes a seat, and on the Pro and Enterprise plans so does each [Agent](/console/agents). If no seat is free, see [When you reach a seat or Agent limit](/console/organisation#when-you-reach-a-seat-or-agent-limit).
 
 Pending invites are listed on the Members page until they are accepted. You can copy the invite link again or delete the invite from there.
 
@@ -96,11 +98,19 @@ Note: Invited members will not have access to any Apps or Environments after joi
 
 ## Remove a member from an Organisation
 
-You can permanently remove a member from an Organisation from the [Organisation members](/console/organisation#members) screen. To remove a member, click on the "Remove member" button beside their name.
+You can permanently remove a member from an Organisation from the [Organisation members](/console/organisation#members) screen. To remove a member, click **Manage** beside their name, then click **Delete** under **Danger Zone** and confirm with **Remove Member**.
 
 ![Remove member button](/assets/images/console/users/users-remove-member.webp)
 
 ![Confirm member removal](/assets/images/console/users/users-remove-member-confirm.webp)
+
+Removing a member also ends their access to [AI Agents](/console/agents) at once:
+
+- They are removed from every Agent and Workflow they were assigned to.
+- Every Agent token they made stops working. These tokens cannot be restored.
+- Agents they created stay in the organisation. Tokens that other members made for those Agents keep working.
+
+Deactivating a member through SCIM ends their Agent access in the same way.
 
 ## User Roles
 
@@ -109,5 +119,7 @@ Users in Phase must be given a role. By default, users are given the managed "De
 <Note>
   When you invite a member or change a member's role, you can only select a role whose permissions your own role also has. This limit does not apply to users with the "Owner" or "Admin" role.
 </Note>
+
+Changing a member's role keeps their Agent assignments. Phase retires each Agent token they made that they can no longer use with the new role. A retired token cannot be restored. The member must generate a new one. See [Role changes and Agent tokens](/access-control/roles#role-changes-and-agent-tokens).
 
 [Learn about how roles work](/access-control/roles).

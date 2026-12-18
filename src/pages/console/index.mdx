@@ -11,8 +11,22 @@ export const description =
 
 The Phase Console is "Mission Control" for your application secrets. It is the single source of truth for application secrets that you manage through Phase.
 
-![Phase Console](/assets/images/console/console-ui.webp)
+![The Acme Home page in the Phase Console, with AI Agents and Change Requests in the sidebar](/assets/images/console/console-ui.webp)
 
-The Phase Console has tools to manage all your Apps, collaborate with your team securely via end-to-end encryption and integrates seamlessly with the Phase CLI for local development, CI environments or full-fledged production setups.
+The Phase Console has tools to manage all your Apps, collaborate with your team securely via end-to-end encryption and integrates seamlessly with the Phase CLI for local development, CI environments or full-fledged production setups. With [AI Agents](/console/agents), AI coding tools such as Claude Code, Codex and OpenCode get their own identity in Phase and use your services without holding your keys.
 
 <ConsoleFeatures />
+
+## Home page
+
+<Note>
+  AI Agents are in Beta in the Phase Console.
+</Note>
+
+The **Home** page of an organisation shows **Getting started**: a prompt to copy and paste into your AI tool, such as Claude Code, Codex or OpenCode. The prompt tells the tool to install the Phase CLI, sign in as an Agent and turn on [Phase AI](/cli/ai). You approve the [sign-in](/access-control/authentication/cli-login) in your browser, where you can also create the Agent. The prompt asks for an Agent token that lasts 30 days, and you can choose another expiry when you approve. On a self-hosted instance, the prompt names your Console, so the CLI signs in to it.
+
+Once an AI tool has run through one of your Agents, the guide says so and links to your Agents. Click **Hide guide** to fold it into one line that reads **Phase is set up** or **Not set up yet**, and **Show guide** to open it again. This choice is kept in your browser, for every organisation you open in it.
+
+The guide is shown to members whose role can read Agents and create Agent tokens, as the Owner, Admin, Manager and Developer roles can. Other members see buttons to the sections their role can open: **Go to Apps**, **Go to Members** and **Go to Integrations**.
+
+![Getting started on the Home page, with the prompt for your AI tool, Hide guide and a link to view your Agents](/assets/images/console/home-getting-started.webp)

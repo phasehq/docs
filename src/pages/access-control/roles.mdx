@@ -25,6 +25,8 @@ To assign a role to a user or change a user's role:
  You can only assign a role whose permissions your own role also has. The dropdown disables roles with permissions that your role does not have. This limit does not apply to users with the `Owner` or `Admin` role.
 </Note>
 
+A role change can retire Agent tokens that the member made. See [Role changes and Agent tokens](#role-changes-and-agent-tokens).
+
 ## Managed Roles
 
 Phase provides managed roles out of the box to every organization.
@@ -48,11 +50,23 @@ The organization owner. This role is automatically assigned when a user creates 
 | **Roles** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **Integration Credentials** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **Network Access Policies** | Full access | ✅ | ✅ | ✅ | ✅ |
-| **Logs** | Full access | ✅ |  |  |  |
+| **Logs** | Read access | ✅ |  |  |  |
 | **Teams** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **SCIM** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **SSO** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **Log Streams** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agents** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Connections** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Requests** | Full access | ✅ | ✅ | ✅ | ✅ |
+
+#### Agent-level permissions:
+
+| Resource | Access | Read | Create | Update | Delete |
+|----------|--------|------|--------|--------|--------|
+| **Agent Workflows** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Memberships** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Tokens** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Sessions** | Full access | ✅ | ✅ | ✅ | ✅ |
 
 #### App-level permissions:
 
@@ -89,11 +103,23 @@ Admin users have access to most resources and permissions, and have global acces
 | **Roles** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **Integration Credentials** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **Network Access Policies** | Full access | ✅ | ✅ | ✅ | ✅ |
-| **Logs** | Full access | ✅ |  |  |  |
+| **Logs** | Read access | ✅ |  |  |  |
 | **Teams** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **SCIM** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **SSO** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **Log Streams** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agents** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Connections** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Requests** | Full access | ✅ | ✅ | ✅ | ✅ |
+
+#### Agent-level permissions:
+
+| Resource | Access | Read | Create | Update | Delete |
+|----------|--------|------|--------|--------|--------|
+| **Agent Workflows** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Memberships** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Tokens** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Sessions** | Full access | ✅ | ✅ | ✅ | ✅ |
 
 #### App-level permissions:
 
@@ -111,11 +137,13 @@ Admin users have access to most resources and permissions, and have global acces
 | **Encryption Mode** | Full access | ✅ |  | ✅ |  |
 | **Teams** | Full access | ✅ | ✅ | ✅ | ✅ |
 
-The `Owner` and `Admin` roles have global access. Learn more about global access [here](/access-control#global-access).
+The `Owner` and `Admin` roles have global access. They reach every App, Environment, Agent and Workflow without being added to it. Learn more about global access [here](/access-control#global-access).
 
 ### Manager
 
 Management users with broad access to environments, secrets, and service accounts at the organization level. Requires explicit access to Apps and Environments.
+
+Managers can create Agents and manage Connections. They can approve Change Requests on the Workflows they are assigned to. A request for App secrets also needs access to that App and its Environments. They cannot assign members to an Agent.
 
 #### Organization-level permissions:
 
@@ -132,11 +160,23 @@ Management users with broad access to environments, secrets, and service account
 | **Roles** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **Integration Credentials** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **Network Access Policies** | Full access | ✅ | ✅ | ✅ | ✅ |
-| **Logs** | Full access | ✅ |  |  |  |
+| **Logs** | Read access | ✅ |  |  |  |
 | **Teams** | Full access | ✅ | ✅ | ✅ | ✅ |
 | **SCIM** | No access | ❌ | ❌ | ❌ | ❌ |
 | **SSO** | No access | ❌ | ❌ | ❌ | ❌ |
 | **Log Streams** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agents** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Connections** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Requests** | Full access | ✅ | ✅ | ✅ | ✅ |
+
+#### Agent-level permissions:
+
+| Resource | Access | Read | Create | Update | Delete |
+|----------|--------|------|--------|--------|--------|
+| **Agent Workflows** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Memberships** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agent Tokens** | Custom access | ✅ | ✅ | ❌ | ✅ |
+| **Agent Sessions** | Custom access | ✅ | ✅ | ❌ | ✅ |
 
 #### App-level permissions:
 
@@ -158,6 +198,8 @@ Management users with broad access to environments, secrets, and service account
 
 Default role for Service Accounts, providing programmatic access to secrets without access to other organization or app resources.
 
+The Service role has no Agent permissions. Service Accounts cannot manage or use Agents with any role.
+
 #### Organization-level permissions:
 
 | Resource | Access | Read | Create | Update | Delete |
@@ -178,6 +220,18 @@ Default role for Service Accounts, providing programmatic access to secrets with
 | **SCIM** | No access | ❌ | ❌ | ❌ | ❌ |
 | **SSO** | No access | ❌ | ❌ | ❌ | ❌ |
 | **Log Streams** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agents** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agent Connections** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agent Requests** | No access | ❌ | ❌ | ❌ | ❌ |
+
+#### Agent-level permissions:
+
+| Resource | Access | Read | Create | Update | Delete |
+|----------|--------|------|--------|--------|--------|
+| **Agent Workflows** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agent Memberships** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agent Tokens** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agent Sessions** | No access | ❌ | ❌ | ❌ | ❌ |
 
 #### App-level permissions:
 
@@ -199,6 +253,8 @@ Default role for Service Accounts, providing programmatic access to secrets with
 
 Developers have limited permissions at the organization level and must be given explicit access to Apps and Environments.
 
+Developers can create Agents, add Workflows and run the Workflows they are assigned to. They cannot see Connections, approve Change Requests, delete Agents or assign members to an Agent.
+
 #### Organization-level permissions:
 
 | Resource | Access | Read | Create | Update | Delete |
@@ -214,11 +270,23 @@ Developers have limited permissions at the organization level and must be given 
 | **Roles** | Read access | ✅ | ❌ | ❌ | ❌ |
 | **Integration Credentials** | Custom access | ✅ | ✅ | ✅ | ❌ |
 | **Network Access Policies** | Read access | ✅ | ❌ | ❌ | ❌ |
-| **Logs** | Full access | ✅ |  |  |  |
+| **Logs** | Read access | ✅ |  |  |  |
 | **Teams** | Read access | ✅ | ❌ | ❌ | ❌ |
 | **SCIM** | No access | ❌ | ❌ | ❌ | ❌ |
 | **SSO** | No access | ❌ | ❌ | ❌ | ❌ |
 | **Log Streams** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agents** | Custom access | ✅ | ✅ | ✅ | ❌ |
+| **Agent Connections** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agent Requests** | Custom access | ✅ | ✅ | ❌ | ✅ |
+
+#### Agent-level permissions:
+
+| Resource | Access | Read | Create | Update | Delete |
+|----------|--------|------|--------|--------|--------|
+| **Agent Workflows** | Full access | ✅ | ✅ | ✅ | ✅ |
+| **Agent Memberships** | No access | ❌ | ❌ | ❌ | ❌ |
+| **Agent Tokens** | Custom access | ✅ | ✅ | ❌ | ✅ |
+| **Agent Sessions** | Custom access | ✅ | ✅ | ❌ | ✅ |
 
 #### App-level permissions:
 
@@ -236,6 +304,70 @@ Developers have limited permissions at the organization level and must be given 
 | **Encryption Mode** | Full access | ✅ |  | ✅ |  |
 | **Teams** | Read access | ✅ | ❌ | ❌ | ❌ |
 
+## Permissions for Agents
+
+<Note>
+AI Agents are in Beta in the Phase Console.
+</Note>
+
+Seven resources in a role control what members can do with [AI Agents](/console/agents). The role editor shows them in two sections:
+
+- **Organisation permissions**: **Agents**, **Agent Connections** and **Agent Requests**.
+- **Agent permissions**: **Agent Workflows**, **Agent Memberships**, **Agent Tokens** and **Agent Sessions**. These act within the Agents and Workflows that a member is assigned to.
+
+![View Developer dialog with Agent permissions expanded: Agent Workflows Full access, Agent Memberships No access, Agent Tokens and Agent Sessions Custom access](/assets/images/console/access-control/roles/developer-role-agent-permissions.webp)
+
+How these permissions apply:
+
+- Members also need to be assigned to the Agent, and to a Workflow for any action on that Workflow. Members are assigned on the Agent's **Members** tab.
+- Members with the `Owner` or `Admin` role have implicit access to every Agent and Workflow, so they cannot be assigned to an Agent.
+- A member who creates an Agent or a Workflow is assigned to it, unless they are an `Owner` or `Admin`. Creating an Agent also assigns them to its first Workflow.
+- Connections belong to the organisation. **Agent Connections** permissions need no assignment.
+- These permissions come from the member's organisation role. A team's role override does not change them.
+- Service Accounts cannot manage or use Agents.
+
+### What each permission allows
+
+| Permission | What it allows |
+|------------|----------------|
+| `Agents:read` | See Agents. Members without global access see only the Agents they are assigned to. |
+| `Agents:create` | Create an Agent. |
+| `Agents:update` | Rename an Agent, change its harness and settings, and disable or enable it. Also needed to add Workflows and to manage the Agent's members. |
+| `Agents:delete` | Delete an Agent. |
+| `AgentConnections:read` | See Connections. Also needed to grant a Connection to a Workflow or to revoke it. |
+| `AgentConnections:create` | Create a Connection. |
+| `AgentConnections:update` | Edit a Connection and its access rules. Needs `AgentConnections:read` too. Switching to another integration credential also needs `IntegrationCredentials:read`. Renaming an App secrets Connection, adding Environments to it or letting its rules allow more needs the same App, Environment and `Secrets` access as creating one. |
+| `AgentConnections:delete` | Delete a Connection. |
+| `AgentRequests:read` | See the Change Requests of the Workflows you can read, and ask members who can approve a pending request to review it. Also lets an Agent read its requests with a token you made, or with your own CLI login. |
+| `AgentRequests:create` | Lets an Agent file requests with a token you made, or with your own CLI login. |
+| `AgentRequests:update` | Approve and deny Change Requests on Workflows where you also hold `AgentWorkflows:update`. Approving most requests also needs the permissions for the change, such as **Agent Connections** permissions. See [Change Requests](/console/change-requests). |
+| `AgentRequests:delete` | Lets an Agent cancel its pending requests with a token you made, or with your own CLI login. |
+| `AgentWorkflows:read` | See a Workflow. Also needed to see its Change Requests, tokens and logs. |
+| `AgentWorkflows:create` | Add a Workflow to an Agent. Needs `Agents:update` too. |
+| `AgentWorkflows:update` | Rename a Workflow, change its context and its Connections. Needed to approve its Change Requests. |
+| `AgentWorkflows:delete` | Delete a Workflow. An Agent keeps at least one. |
+| `AgentMemberships:read` | See who is assigned to an Agent, on its **Members** tab. |
+| `AgentMemberships:create`, `AgentMemberships:update`, `AgentMemberships:delete` | Assign members to an Agent, change their Workflows, and remove them. Each needs `Agents:update` too. The Console shows these controls only to roles that hold all four **Agent Memberships** actions. |
+| `AgentTokens:read` | See the Agent tokens of the Workflows you can read. |
+| `AgentTokens:create` | Generate an Agent token for a Workflow you can read, with **Generate token** on the Agent's page, or by approving a [CLI login](/access-control/authentication/cli-login) as an Agent. The Agent must be active. |
+| `AgentTokens:delete` | Revoke an Agent token on a Workflow you can read. |
+| `AgentSessions:create` | Run a Workflow, with an Agent token you made or with your own CLI login. |
+
+### Role changes and Agent tokens
+
+An Agent token acts for the member who made it. Each call made with the token checks that this member still holds `AgentSessions:create` and is still assigned to the token's Workflow. `Owner` and `Admin` pass the assignment check. Some calls check more. For example, filing a request needs `AgentRequests:create`.
+
+When a member's role changes, or a custom role's permissions change, Phase retires at once each Agent token that its maker can no longer use:
+
+- Removing `AgentSessions:create` from a role retires every Agent token that its members made.
+- Moving a member from `Admin` to a role without global access retires their tokens for the Workflows they are not assigned to.
+
+A role change does not change the member's Agent assignments. Removing a member from a Workflow, an Agent or the organisation also retires the Agent tokens they made there.
+
+<Warning>
+A retired Agent token stays retired. Giving the access back does not restore it. The member must generate a new token.
+</Warning>
+
 ## Custom Roles
 
 <Note>
@@ -243,6 +375,8 @@ Developers have limited permissions at the organization level and must be given 
 </Note>
 
 In addition to the managed roles, Phase allows you to create custom roles tailored to your organization's specific security needs.
+
+A new custom role has no Agent permissions until you add them. When Phase is upgraded to a version with AI Agents, each existing custom role that holds every permission that the `Manager` or `Developer` role had before Agents gets, once, the Agent permissions that this managed role gained. No custom role gets **Agent Memberships**.
 
 ### Creating Custom Roles
 
@@ -261,15 +395,17 @@ Please make sure to follow the [Principle of least privilege](https://en.wikiped
 ![3-click-create-role](/assets/images/console/access-control/roles/create-custom-roles/3-click-create-role.webp)
 3. Provide a name and description for the role. (Role name is mandatory)
 ![4-create-a-new-role](/assets/images/console/access-control/roles/create-custom-roles/4-create-a-new-role.webp)
-4. Expand the Organisation and the App permissions sections by clicking on each of them and select the desired policy permissions by clicking the dropdown for each resource in the Access column and selecting one of the following:
+4. Expand the **Organisation permissions**, **Agent permissions** and **App permissions** sections by clicking on each of them and select the desired policy permissions by clicking the dropdown for each resource in the Access column and selecting one of the following:
     - 🚫 No access
     - 👁️ Read access
     - ❄️ Full access
     - 📝 Custom access
 
+**Full access** is offered only for resources with more than one action, and grants every action that the resource has. A blank cell means that the resource has no such action.
+
 Alternatively, you may provision a custom access policy by toggling switches in each of the CRUD operations for a given resource.  
 
-![5-configure-permissions](/assets/images/console/access-control/roles/create-custom-roles/5-configure-permissions.webp)
+![Create a new Role dialog for an Agent operator role, with Agent permissions expanded: Agent Workflows Full access, Agent Tokens and Agent Sessions Custom access](/assets/images/console/access-control/roles/create-role-agent-permissions.webp)
 
 5. Save the new role.
 
@@ -309,6 +445,45 @@ Some actions require a combination of permissions across multiple resources. Bel
     - `ServiceAccounts:read`
     - `ServiceAccounts:update`
     - `NetworkAccessPolicies:read`
+
+For the Agent combinations below, members without the `Owner` or `Admin` role must also be assigned to the Agent, and to the Workflow for an action on a Workflow. Creating a Connection needs no assignment. In the Console, every action on an Agent's page, and choosing an Agent when approving a CLI login, also needs `Agents:read`.
+
+- Adding a Workflow to an Agent:
+    - `Agents:update`
+    - `AgentWorkflows:create`
+- Assigning members to an Agent, changing their Workflows, or removing them:
+    - `Agents:update`
+    - `AgentMemberships:create`, `AgentMemberships:update` or `AgentMemberships:delete`, for each action. The Console shows these controls only to roles that hold all four **Agent Memberships** actions.
+    - You can add a member only to Workflows that you can read yourself
+- Creating a packaged service Connection, which uses an integration credential:
+    - `AgentConnections:create`
+    - `IntegrationCredentials:read`
+- Creating an App secrets Connection:
+    - `AgentConnections:create`
+    - Access to the App and to each Environment in the Connection
+    - `Secrets:read` (app-level), and each other `Secrets` action that the Connection allows
+    - SSE enabled on the App
+- Granting a Connection to a Workflow, or revoking it:
+    - `AgentWorkflows:update`
+    - `AgentConnections:read`
+    - To grant a packaged service Connection: `IntegrationCredentials:read`
+    - To grant an App secrets Connection: the same App, Environment and `Secrets` access as creating one
+- Denying a Change Request:
+    - `AgentRequests:update`
+    - `AgentWorkflows:update`
+- Approving a Change Request:
+    - `AgentRequests:update`
+    - `AgentWorkflows:update`
+    - The permissions for the change it makes, for example `AgentConnections:create` for a new custom HTTP Connection. See [Change Requests](/console/change-requests) for each kind of request.
+- Generating an Agent token:
+    - `AgentTokens:create`
+    - `AgentWorkflows:read`
+- Running a Workflow with an Agent token you made, or with your own CLI login:
+    - `AgentSessions:create`
+    - `AgentRequests:create`, `AgentRequests:read` or `AgentRequests:delete` for the Agent to file, read or cancel requests
+- Viewing an Agent's logs:
+    - `Logs:read` (organisation-level)
+    - `AgentWorkflows:read`
 
 ### Editing Custom Roles
 

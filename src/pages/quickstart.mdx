@@ -20,7 +20,7 @@ You can login to the <a href="https://console.phase.dev" target="_blank"> Phase 
 
 ![Phase Console login page](/assets/images/console/quickstart/login-email.webp)
 
-[Setup your account](/console/users#account-keys-and-setup) and [create an Organisation](/console/organisation#create-an-organisation).
+[Set up your account](/console/users#account-keys-and-signup) and [create an Organisation](/console/organisation#create-an-organisation).
 
 ## 1.1 Create an App
 
@@ -100,7 +100,7 @@ curl -fsSL https://pkg.phase.dev/install.sh | sh
 
 ## 2.1 Authenticate the CLI
 
-Once the CLI is installed, you need to authenticate it with your Phase account and App.
+Once the CLI is installed, you need to authenticate it with your Phase account.
 
 Run `phase auth` and choose the "Phase Cloud" option:
 
@@ -111,24 +111,42 @@ Run `phase auth` and choose the "Phase Cloud" option:
    🛠️ Self Hosted
 ```
 
-This will open the Phase Console in a new tab. Enter your `sudo` password when prompted.
-
-![webauth password](/assets/images/console/quickstart/webauth-password.webp)
-
-Once completed, you should see the success screen:
-
-![webauth success](/assets/images/console/quickstart/webauth-success.webp)
-
-Go back to your terminal. You should see the following:
+The CLI prints a link and a verification code, then waits for you to approve the login:
 
 ```
-✅ Authentication successful. Credentials saved in the Phase keyring.
-🎉 Welcome to Phase CLI!
+Approve this login in your browser:
 
-─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-🙋 Need help?: https://slack.phase.dev
-💻 Bug reports / feature requests: https://github.com/phasehq/cli
+  https://console.phase.dev/webauth/v2/...
+
+Verification code: FCFD-9320
+Device: alex-macbook-pro (MacBook Pro, Apple M3 Max, macOS 26.2), DPoP available ✅
+
+Press Enter to open the link here, or open it on any device.
 ```
+
+Press `Enter` to open the link in this machine's browser, or open it in a browser on any other device. Sign in to the Phase Console if asked. On the **CLI authentication** page:
+
+1. If you belong to more than one organisation, choose the one that holds your App in the **Organisation** dropdown at the top right.
+2. Check that the **Verification code** is the same as the one in your terminal. If it is not, click **Deny**.
+3. Leave **Pin this token to this device (DPoP)** ticked when it is shown.
+4. Under **Sign in as**, choose **Personal access token**.
+5. Keep the **Token name**, and choose when the token **Expires**.
+6. Leave **Enable offline access** ticked.
+7. Click **Approve**. Enter your `sudo` password if the Console asks for it.
+
+![The CLI authentication page in Acme with Personal access token chosen, alex@acme.example as the account, an expiry of 24 hours, and the pin and offline access boxes ticked](/assets/images/console/access-control/cli-login/approval-page-personal-access-token.webp)
+
+The page shows **Login approved**:
+
+![The Login approved screen](/assets/images/console/access-control/cli-login/login-approved.webp)
+
+Go back to your terminal. The CLI confirms the login:
+
+```
+✅ Authentication successful.
+```
+
+See [CLI login](/access-control/authentication/cli-login) for every choice on the approval page.
 
 <div className="not-prose">
   <Button
