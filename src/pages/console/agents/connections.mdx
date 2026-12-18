@@ -238,7 +238,7 @@ To create an App secrets Connection:
 
 You can create the Connection only if you can access the App and every chosen Environment, and you have permission to read secrets in that App.
 
-Workflows granted the Connection can read the secrets of its Environments. Create, update and delete calls ask until you change the [access rules](/console/agents/access-rules): the Agent files a Change Request, and a member approves or denies it on the [Change Requests](/console/agents/change-requests) page.
+Workflows granted the Connection can read the secrets of its Environments. Create, update and delete calls ask until you change the [access rules](/console/agents/access-rules): the Agent files a Change Request, and a member approves or denies it on the [Change Requests](/console/change-requests) page.
 
 <Warning>
   Unlike other Connections, an App secrets Connection gives out real values. The Console serves the secrets to the Agent's token directly, not through the proxy. Anyone who can create a token for the Agent can read these secrets with it.
@@ -265,7 +265,7 @@ The dialog is named after the service, such as **Edit Amazon Web Services Connec
 
 Switching the credential needs `IntegrationCredentials:read`. A GitHub, GitLab or PostgreSQL Connection takes the hosts of the new credential. When its hosts move, the temporary allows on the Connection end. Every Workflow granted the Connection picks up the change.
 
-A Connection that waits for its setup request cannot be edited. Complete or deny the request on the [Change Requests](/console/agents/change-requests) page first.
+A Connection that waits for its setup request cannot be edited. Complete or deny the request on the [Change Requests](/console/change-requests) page first.
 
 ### Custom HTTP
 
@@ -328,7 +328,7 @@ Packaged service Connections use the credentials on the [Integrations](/console/
 
 ## Setup requests
 
-An Agent can ask for a Connection to a packaged service, such as GitHub or AWS. It files a **Connection setup** Change Request, and Phase adds a Connection with the name the Agent gave. The Connection has no credential yet, so its row shows **Credentials needed**, and hovering it shows **Requests**, which opens [Change Requests](/console/agents/change-requests).
+An Agent can ask for a Connection to a packaged service, such as GitHub or AWS. It files a **Connection setup** Change Request, and Phase adds a Connection with the name the Agent gave. The Connection has no credential yet, so its row shows **Credentials needed**, and hovering it shows **Requests**, which opens [Change Requests](/console/change-requests).
 
 There, a member clicks **Set up Connection**, chooses a credential under **Third-party credentials** or adds one with **Add integration**, sets **Grant access for**, and clicks **Complete setup**. The Connection becomes active and is granted to the Workflow that asked for it, for the time set.
 

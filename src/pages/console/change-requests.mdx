@@ -1,18 +1,18 @@
 import { Tag } from '@/components/Tag'
 import { DocActions } from '@/components/DocActions'
 
-export const description = 'Review the Change Requests your Agents file, and approve or deny them: Connections, credentials, access, App secrets and Workflow context.'
+export const description = 'Review the Change Requests that AI Agents file, and approve or deny them: Connections, credentials, access, App secrets and Workflow context.'
 
 <Tag variant="small">CONSOLE</Tag>
 
 # Change Requests
 
-An Agent never gives itself access and never supplies a secret value. When its Workflow needs something only a member can give, such as a Connection, more time, or an App's secrets, the Agent files a Change Request. Members review each request on the **Change Requests** page and approve or deny it. Approving carries out the change the dialog shows, with any edits you made.
+A Change Request asks a member to approve a change before Phase makes it. AI Agents file them: an Agent never gives itself access and never supplies a secret value, so when its Workflow needs something only a member can give, such as a Connection, more time, or an App's secrets, the Agent files a Change Request. Members review each request on the **Change Requests** page and approve or deny it. Approving carries out the change the dialog shows, with any edits you made.
 
 <DocActions />
 
 <Note>
-  AI Agents are in Beta in the Phase Console.
+  Change Requests come from AI Agents, which are in Beta in the Phase Console.
 </Note>
 
 ## How Change Requests work
@@ -43,7 +43,7 @@ The page lists your requests:
 
 Pending requests come first, newest first. Below a **Resolved** divider come the others, newest first. Pending cards are always open. A resolved card shows only its status, when it was resolved and by whom: click **Details** to open it.
 
-![The Change Requests page seen by an Owner: the sidebar item counts 7 pending requests and links to the five newest, and the newest pending request, a Connection setup from Release bot, comes first](/assets/images/console/agents/change-requests-page.webp)
+![The Change Requests page seen by an Owner: the sidebar item counts 7 pending requests and links to the five newest, and the newest pending request, a Connection setup from Release bot, comes first](/assets/images/console/change-requests/change-requests-page.webp)
 
 Owners and Admins are not assigned to Workflows, so this list shows them only the requests on Agents they created and the requests they were asked to review. The sidebar count leaves out the rest too. To find every pending request, turn on **Pending requests** on **AI Agents** → **Overview**, or open an Agent's **Workflows** tab, which lists every pending request on its Workflows that you can read. Each has a **Review** link. An Agent's **Overview** tab shows up to three of its pending requests.
 
@@ -57,7 +57,7 @@ Click **Filter**:
 - Under **Status**, pick **Pending**, **Approved**, **Denied**, **Expired** or **Cancelled**. Click it again to clear it.
 - **Reset filter** clears both.
 
-![The Filter menu with Asked of you and the Pending status selected, over a pending request that Priya Shah was asked to review](/assets/images/console/agents/change-requests-filter.webp)
+![The Filter menu with Asked of you and the Pending status selected, over a pending request that Priya Shah was asked to review](/assets/images/console/change-requests/change-requests-filter.webp)
 
 ### Pending requests elsewhere
 
@@ -88,7 +88,7 @@ Each card shows:
 
 Phase writes the title from what approving does, for example **Allow POST /v1/refunds on Stripe API** or **Read secrets in backend (Development, Production)**. A request for a packaged service has no such action: its card is headed **Connection setup** or **Credential update**, and shows **Integration** and **Credential name from the Agent** (**Credential** once approved) in place of **Request** and **Connection**. A title the Agent sent is never shown on the card: Phase keeps it for the organisation's audit log.
 
-![The pending Access change request Allow POST /v1/refunds on Stripe API, with its trail, details, reviewer, the Agent's note and the requested change](/assets/images/console/agents/change-request-card.webp)
+![The pending Access change request Allow POST /v1/refunds on Stripe API, with its trail, details, reviewer, the Agent's note and the requested change](/assets/images/console/change-requests/change-request-card.webp)
 
 ### What the Agent wrote
 
@@ -120,7 +120,7 @@ Click **Details** on a resolved card to see what happened:
 - **Approved by**, **Denied by** or **Cancelled by**
 - **Resolution**: the note the member left for the Agent
 
-![An approved App access request with the applied action, the Edited by the reviewer badge, the access asked for and granted, who approved it and the resolution](/assets/images/console/agents/change-request-approved.webp)
+![An approved App access request with the applied action, the Edited by the reviewer badge, the access asked for and granted, who approved it and the resolution](/assets/images/console/change-requests/change-request-approved.webp)
 
 ## Approve a request
 
@@ -153,7 +153,7 @@ The Agent asks for a service that Phase packages, such as GitHub or AWS, and nam
 4. Set **Grant access for**.
 5. Click **Complete setup**.
 
-![The Set up Connection dialog for Release bot's GitHub request, with the credential picker open on a GitHub credential marked Recommended, and Add integration](/assets/images/console/agents/change-request-set-up-connection.webp)
+![The Set up Connection dialog for Release bot's GitHub request, with the credential picker open on a GitHub credential marked Recommended, and Add integration](/assets/images/console/change-requests/change-request-set-up-connection.webp)
 
 The Connection becomes active with the credential you picked, and the Workflow gets access to it for the time you chose. The credential stays in the Phase proxy: its values are never copied into the Agent's configuration. The Connection keeps the name the Agent gave.
 
@@ -180,7 +180,7 @@ The Agent proposes a Connection to an HTTP API, from a definition or from a pres
 5. Under **Secret**, enter the value. It is encrypted in your browser before it is sent. At runtime, the Phase proxy of anyone who runs a Workflow granted this Connection receives it.
 6. Click **Approve and create**.
 
-![The review dialog of the Add Connection: Sentry request, with the requested definition, Grant access for set to 24 hours, Edit request and the empty Secret section](/assets/images/console/agents/change-request-add-custom-connection.webp)
+![The review dialog of the Add Connection: Sentry request, with the requested definition, Grant access for set to 24 hours, Edit request and the empty Secret section](/assets/images/console/change-requests/change-request-add-custom-connection.webp)
 
 The new Connection has no access rules, and the Workflow gets access to it. Approving fails if the Connection would export an environment variable that another custom HTTP Connection of the Workflow already exports. The error names both: rename the variable with **Edit request**, or remove the other Connection from the Workflow first. If another of the Workflow's Connections covers the same hosts with Block or Ask rules, an [override warning](#override-warnings) shows. If the form cannot edit the requested definition, the dialog says so: approve it as filed, or deny it with a note that says what to change.
 
@@ -232,7 +232,7 @@ To approve it:
 3. Set **Grant access for**. An allow always ends, so **Until revoked** is not offered.
 4. Click **Approve and allow**.
 
-![The review dialog of the Allow POST /v1/refunds on Stripe API request, with Narrow the rule open on POST and the path /v1/refunds, and Grant access for set to 1 hour](/assets/images/console/agents/change-request-allow-dialog.webp)
+![The review dialog of the Allow POST /v1/refunds on Stripe API request, with Narrow the rule open on POST and the path /v1/refunds, and Grant access for set to 1 hour](/assets/images/console/change-requests/change-request-allow-dialog.webp)
 
 Phase approves the rule you set. It does not compare it with the Agent's rule, so make sure yours lets no more through than the task needs.
 
@@ -279,7 +279,7 @@ The Agent asks to read, or to read and write, secrets in some Environments of an
 5. For **Read and write**, set **Write access ends after**. Write access lasts at most the organisation's maximum, 24 hours by default, and never longer than the access itself.
 6. Click **Approve access**.
 
-![The review dialog of an App access request for backend (Development, Production) with Read and write chosen, Write access ends after set to 1 hour, and an override warning that names backend secrets](/assets/images/console/agents/change-request-app-access-dialog.webp)
+![The review dialog of an App access request for backend (Development, Production) with Read and write chosen, Write access ends after set to 1 hour, and an override warning that names backend secrets](/assets/images/console/change-requests/change-request-app-access-dialog.webp)
 
 Anyone who can create a token for this Agent can read these secrets with it.
 
@@ -291,7 +291,7 @@ To approve, you need `AgentConnections:read`, and `AgentConnections:create` when
 
 If you can access only some of the Environments, the dialog lists those, followed by **+N more you can't access**. Approving covers the Environments you leave ticked. Phase then files a new pending request for the Environments you cannot access, so that a member who can access them decides. The new request has Phase's title and no note from the Agent. Environments you untick yourself are not asked for again.
 
-![The same App access request seen by a member who cannot access Production: the dialog lists only Development, followed by +1 more you can't access](/assets/images/console/agents/change-request-partial-app-access.webp)
+![The same App access request seen by a member who cannot access Production: the dialog lists only Development, followed by +1 more you can't access](/assets/images/console/change-requests/change-request-partial-app-access.webp)
 
 If you cannot access the App, or none of the Environments in the request, the dialog says which access you need, and you cannot approve it. You can untick Environments and choose either access level, including **Read and write** when the Agent asked for **Read**. You cannot add Environments or pick another App.
 
@@ -307,7 +307,7 @@ The Agent asks to replace its Workflow's context, the notes it reads for that Wo
 2. To change the text, click **Edit request**. The counter shows how many of the 16,384 characters you use. **Reset to the request** brings back the Agent's text.
 3. Click **Approve context change**.
 
-![The review dialog of the Update the context of Backend request, with the line diff against the current context showing 5 added lines](/assets/images/console/agents/review-context-update.webp)
+![The review dialog of the Update the context of Backend request, with the line diff against the current context showing 5 added lines](/assets/images/console/change-requests/review-context-update.webp)
 
 The approved text replaces the whole context. The Workflow then shows you as the member who last changed it. If the context changed after the Agent filed the request, approving fails, and the Agent must file a new one.
 
@@ -341,7 +341,7 @@ You can put a pending request in front of members who can approve it.
 2. Tick up to 10 members. The list shows the members who could approve this request, and anyone already asked.
 3. Click **Save**.
 
-![The Ask for review dialog listing the three members who can approve the request, with Jordan Kim and Priya Shah ticked](/assets/images/console/agents/change-request-ask-for-review.webp)
+![The Ask for review dialog listing the three members who can approve the request, with Jordan Kim and Priya Shah ticked](/assets/images/console/change-requests/change-request-ask-for-review.webp)
 
 The members you ask find the request under **Filter** → **Asked of you**, and in the pending count in their sidebar. Phase sends them no email. Asking gives no access, and anyone else who can approve the request still can. Anyone who can read the request can ask, while it is pending. Changes to reviewers are recorded in the organisation's audit log.
 

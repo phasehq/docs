@@ -22,7 +22,7 @@ An Agent is an identity in your organisation for one AI coding tool, such as Cla
 - Each Agent has one or more **Workflows**. A Workflow is the unit of access: it has its own tokens, Connections, context notes and members. Every Agent starts with a Workflow named **Default**. See [Workflows](/console/agents/workflows).
 - A **Connection** gives Workflows access to something outside the Agent. There are three kinds. A packaged service Connection uses an [integration credential](/console/integrations) for one of nine services that Phase knows, such as AWS, GitHub or PostgreSQL. A custom HTTP Connection holds a secret for any HTTP API. An App secrets Connection gives access to the secrets of a Phase App, which must have [server-side encryption (SSE)](/console/apps#enabling-sse) on. Unlike the other two, it gives the Agent real secret values. Connections belong to the organisation, and you grant them to Workflows. See [Connections](/console/agents/connections).
 - **Access rules** on each Connection decide which calls the Agent can make, which need a member's approval, and which are blocked. See [Access rules](/console/agents/access-rules).
-- When an Agent needs access it does not have, it files a Change Request and shows you a link to it. Members answer requests on the **Change Requests** page. See [Change Requests](/console/agents/change-requests).
+- When an Agent needs access it does not have, it files a Change Request and shows you a link to it. Members answer requests on the **Change Requests** page. See [Change Requests](/console/change-requests).
 - On the machine, the Phase CLI logs in as one Workflow of the Agent. The Phase proxy, which the CLI starts, gives the AI tool placeholder credentials and swaps in the live credential on calls to a Connection's hosts. It also replaces secret values in what the tool sends to its model. In the CLI docs, the placeholders are called decoys, and the proxy is part of the Phase Interceptor. See [Phase AI](/cli/ai).
 - Calls through Connections, credential releases and leak protection events show in the Agent's log. See [Logs](/console/agents/logs).
 
@@ -30,7 +30,7 @@ An Agent is an identity in your organisation for one AI coding tool, such as Cla
 
 1. [Create an Agent](#create-an-agent). Phase adds its first Workflow, **Default**.
 2. [Connect an AI tool](#connect-an-ai-tool): log the Phase CLI in as the Agent on the machine where the tool runs, run `phase ai enable`, and [check that it works](#check-that-it-works).
-3. Give the Workflow access. Create a Connection and grant it to the Workflow (see [Connections](/console/agents/connections) and [Workflows](/console/agents/workflows)), or let the Agent ask for one and approve its request (see [Change Requests](/console/agents/change-requests)).
+3. Give the Workflow access. Create a Connection and grant it to the Workflow (see [Connections](/console/agents/connections) and [Workflows](/console/agents/workflows)), or let the Agent ask for one and approve its request (see [Change Requests](/console/change-requests)).
 4. Set the Connection's [access rules](/console/agents/access-rules). A new packaged service or custom HTTP Connection allows every call until you add rules, apart from the calls its secret guard blocks. A new App secrets Connection allows reads and asks for writes.
 5. Follow what the Agent does in its [Logs](/console/agents/logs).
 
@@ -122,13 +122,13 @@ Open an Agent from the sidebar, the canvas or the **Agents** tab. The header sho
 - **Members**: the Owners and Admins, who reach every Workflow, and the members assigned to each Workflow. Only roles that can read Agent members see the list, by default Owner and Admin. See [Workflows](/console/agents/workflows).
 - **Settings**: name, harness, leak protection and encryption, and the controls to disable or delete the Agent. See [Agent settings](#agent-settings).
 
-The requests an Agent files are answered on the **Change Requests** page. See [Change Requests](/console/agents/change-requests).
+The requests an Agent files are answered on the **Change Requests** page. See [Change Requests](/console/change-requests).
 
 ![Overview tab of the Claude Code Agent with 6 pending requests, the Workflows, Tokens and Members cards, and the top of the Try this in your Agent card](/assets/images/console/agents/agent-overview-tab.webp)
 
 ## Find your Agents
 
-**AI Agents** in the sidebar, marked **Beta**, lists up to 5 Agents, the most recently active first. When there are more, **All agents** follows with the total. Below **AI Agents**, **Change Requests** shows to members whose role can read requests. Its number counts the pending requests that wait on you: those on Workflows you are assigned to, on Agents you created, or that you were asked to review, and that your role lets you approve or deny. It lists up to 5 of them, and **All pending** opens the page when there are more. See [Change Requests](/console/agents/change-requests).
+**AI Agents** in the sidebar, marked **Beta**, lists up to 5 Agents, the most recently active first. When there are more, **All agents** follows with the total. Below **AI Agents**, **Change Requests** shows to members whose role can read requests. Its number counts the pending requests that wait on you: those on Workflows you are assigned to, on Agents you created, or that you were asked to review, and that your role lets you approve or deny. It lists up to 5 of them, and **All pending** opens the page when there are more. See [Change Requests](/console/change-requests).
 
 The **AI Agents** page has three tabs:
 

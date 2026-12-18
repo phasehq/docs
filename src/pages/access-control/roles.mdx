@@ -340,7 +340,7 @@ How these permissions apply:
 | `AgentConnections:delete` | Delete a Connection. |
 | `AgentRequests:read` | See the Change Requests of the Workflows you can read, and ask members who can approve a pending request to review it. Also lets an Agent read its requests with a token you made, or with your own CLI login. |
 | `AgentRequests:create` | Lets an Agent file requests with a token you made, or with your own CLI login. |
-| `AgentRequests:update` | Approve and deny Change Requests on Workflows where you also hold `AgentWorkflows:update`. Approving most requests also needs the permissions for the change, such as **Agent Connections** permissions. See [Change Requests](/console/agents/change-requests). |
+| `AgentRequests:update` | Approve and deny Change Requests on Workflows where you also hold `AgentWorkflows:update`. Approving most requests also needs the permissions for the change, such as **Agent Connections** permissions. See [Change Requests](/console/change-requests). |
 | `AgentRequests:delete` | Lets an Agent cancel its pending requests with a token you made, or with your own CLI login. |
 | `AgentWorkflows:read` | See a Workflow. Also needed to see its Change Requests, tokens and logs. |
 | `AgentWorkflows:create` | Add a Workflow to an Agent. Needs `Agents:update` too. |
@@ -474,7 +474,7 @@ For the Agent combinations below, members without the `Owner` or `Admin` role mu
 - Approving a Change Request:
     - `AgentRequests:update`
     - `AgentWorkflows:update`
-    - The permissions for the change it makes, for example `AgentConnections:create` for a new custom HTTP Connection. See [Change Requests](/console/agents/change-requests) for each kind of request.
+    - The permissions for the change it makes, for example `AgentConnections:create` for a new custom HTTP Connection. See [Change Requests](/console/change-requests) for each kind of request.
 - Generating an Agent token:
     - `AgentTokens:create`
     - `AgentWorkflows:read`

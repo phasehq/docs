@@ -44,7 +44,7 @@ On the Connections page, access rules are called policies. The **Policies** colu
 | **Ask** | The call is refused. | File the Change Request that comes with the refusal. Once a member approves it, the call is allowed for a limited time. |
 | **Block** | The call is refused outright. | Nothing. No Change Request can lift a Block: a member has to change the rules. |
 
-When the Agent files a request, it shows you a link to the request in the Phase Console. See [Requests and approvals](/cli/ai#requests-and-approvals) for what the Agent does, and [Change Requests](/console/agents/change-requests) for reviewing requests.
+When the Agent files a request, it shows you a link to the request in the Phase Console. See [Requests and approvals](/cli/ai#requests-and-approvals) for what the Agent does, and [Change Requests](/console/change-requests) for reviewing requests.
 
 In the Agent's **Logs** tab, a call that the rules refused shows **Ask** or **Block** in the **Proxy decision** column, with the **Kind of call** in its details. On an HTTP Connection the details also give the **Rule** that decided it, such as **Default**, **Create calls: Ask** or **Secret guard**. See [Logs](/console/agents/logs).
 
@@ -133,7 +133,7 @@ When an HTTP rule is less strict than the **Default**, saving the rules in the a
 
 A call follows only the rules of the Connection it goes through. If two of a Workflow's Connections reach the same host, the Agent can send a call through the one with fewer rules and so get past the other's Block or Ask.
 
-When approving a request would do this, the review shows a warning. See [Change Requests](/console/agents/change-requests).
+When approving a request would do this, the review shows a warning. See [Change Requests](/console/change-requests).
 
 ## App secrets Connections
 
@@ -176,7 +176,7 @@ A temporary allow lets one Workflow make calls that the rules answer with Ask, f
 - on an HTTP Connection, covers calls that match some methods, a path or both, or every call of one class. It matches the path exactly as written, not in the looser way of Ask and Block rules. A grant can have at most 50 temporary allows that have not ended.
 - on an App secrets Connection, covers one or more classes of secrets call. When the Agent's call is refused with Ask, the request names only the refused class. The allow never lasts longer than the Workflow's access to the Connection.
 
-Approving an Agent's request for **Read and write** access to an App's secrets also gives write access as temporary allows. See [Change Requests](/console/agents/change-requests).
+Approving an Agent's request for **Read and write** access to an App's secrets also gives write access as temporary allows. See [Change Requests](/console/change-requests).
 
 ### How long an allow lasts
 
@@ -184,7 +184,7 @@ The Agent can ask for 5 minutes up to your organisation's maximum, 24 hours by d
 
 ### Approve a temporary allow
 
-The Agent asks for an allow with an **Access change** Change Request, titled for example **Allow POST /repos/acme/backend/pulls on GitHub**. A member reviews it on the **Change Requests** page, can narrow the rule, chooses how long the allow lasts, and clicks **Approve and allow**. The Agent can retry the call at once. See [Change Requests](/console/agents/change-requests).
+The Agent asks for an allow with an **Access change** Change Request, titled for example **Allow POST /repos/acme/backend/pulls on GitHub**. A member reviews it on the **Change Requests** page, can narrow the rule, chooses how long the allow lasts, and clicks **Approve and allow**. The Agent can retry the call at once. See [Change Requests](/console/change-requests).
 
 ### See or end temporary allows
 
@@ -204,7 +204,7 @@ Temporary allows also end:
 
 ## Renew access
 
-A Workflow's access to a Connection can be time-limited (see [Workflows](/console/agents/workflows)). When the access ends, the Agent's calls through the Connection are refused, and the Agent can ask for a renewal with an **Access change** request. Renewed access follows the Connection's access rules, including any later change to them. To review and approve a renewal, see [Change Requests](/console/agents/change-requests).
+A Workflow's access to a Connection can be time-limited (see [Workflows](/console/agents/workflows)). When the access ends, the Agent's calls through the Connection are refused, and the Agent can ask for a renewal with an **Access change** request. Renewed access follows the Connection's access rules, including any later change to them. To review and approve a renewal, see [Change Requests](/console/change-requests).
 
 ## Secret guard
 

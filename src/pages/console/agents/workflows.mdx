@@ -93,7 +93,7 @@ A Workflow reaches a third-party service, a custom HTTP API or an App's secrets 
 A Workflow gets a Connection in two ways:
 
 - A member grants one from the card, as below.
-- The Agent files a Change Request for one, and a member approves it. See [Change Requests](/console/agents/change-requests).
+- The Agent files a Change Request for one, and a member approves it. See [Change Requests](/console/change-requests).
 
 A Workflow with no grants reads "No Connections granted. This Workflow cannot use third-party credentials yet." **Copy setup prompt** copies an example prompt that asks the Agent to request a Connection.
 
@@ -161,7 +161,7 @@ To clear the context, delete all the text and save. Phase keeps no earlier versi
 
 ### Context updates from the Agent
 
-An Agent cannot change its context itself. It files a **Context update** Change Request with the complete new text (see [Create a request](/cli/ai/control-api#create-a-request)). The request shows on the **Change Requests** page and as a pending row on the Workflow's card, with **Review**. The approved text replaces the whole context. To review and approve it, see [Change Requests](/console/agents/change-requests).
+An Agent cannot change its context itself. It files a **Context update** Change Request with the complete new text (see [Create a request](/cli/ai/control-api#create-a-request)). The request shows on the **Change Requests** page and as a pending row on the Workflow's card, with **Review**. The approved text replaces the whole context. To review and approve it, see [Change Requests](/console/change-requests).
 
 ### What the Agent reads
 
@@ -207,7 +207,7 @@ What a member can do on a Workflow depends on their role: `Agents`, `AgentConnec
 | Approve or deny the Workflow's Change Requests | `AgentRequests:update`, `AgentWorkflows:update` | Yes | Yes | No |
 | Assign, change or remove members | `Agents:update`, `AgentMemberships` | Yes | No | No |
 
-Granting some Connections and approving some Change Requests need more permissions. See [Grant a Connection](#grant-a-connection) and [Change Requests](/console/agents/change-requests).
+Granting some Connections and approving some Change Requests need more permissions. See [Grant a Connection](#grant-a-connection) and [Change Requests](/console/change-requests).
 
 ### Assign members
 

@@ -44,7 +44,7 @@ The proxy decisions:
 
 - **Allow**: the call went through.
 - **Block**: the call was refused.
-- **Ask**: an access rule set to Ask refused the call. The Agent can file a [Change Request](/console/agents/change-requests) to be allowed.
+- **Ask**: an access rule set to Ask refused the call. The Agent can file a [Change Request](/console/change-requests) to be allowed.
 - **Error**: something failed, for example the Console could not resolve a credential.
 
 Under a **Block** or an **Ask**, the log shows the kind of call and the rule that decided it, when the event records them, for example **Delete · Delete calls: Block**. The rule reads **Default** when the Connection's default decided, and **Secret guard** when the secret guard blocked the call. See [Access rules](/console/agents/access-rules).
@@ -70,7 +70,7 @@ The **Request** column tells the kinds of event apart:
 | **Connection Configuration Error Runtime** | A Connection's saved configuration no longer loads. This is recorded at most once an hour for the same error. |
 | A method, **Runtime** and the path of the secrets API | A call to an App's secrets, made with an Agent token, that an access rule set to Ask or that was refused. The **Detail** block names the App and the Environment, unless you cannot access them. |
 
-An allowed call to an App's secrets is not in this log. Each secret that it read or wrote is in the App's **Logs**, see [Agent activity elsewhere](#agent-activity-elsewhere). The Change Requests that an Agent files are on the [Change Requests](/console/agents/change-requests) page.
+An allowed call to an App's secrets is not in this log. Each secret that it read or wrote is in the App's **Logs**, see [Agent activity elsewhere](#agent-activity-elsewhere). The Change Requests that an Agent files are on the [Change Requests](/console/change-requests) page.
 
 ## Event details
 

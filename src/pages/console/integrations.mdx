@@ -170,7 +170,7 @@ An [Agent Connection](/console/agents/connections) to AWS, PostgreSQL, GitHub, G
 
 - In the **Create Connection** dialog, the **Third-party credentials** list shows only the credentials of the chosen service. If your role can add credentials, **Add integration** at the end of the list opens the same form as on the **Integrations** tab, without leaving the dialog.
 - Your role must be able to read integration credentials to create one of these Connections, to switch it to other credentials, to give it to a Workflow, or to choose a credential when you answer a request.
-- When an Agent asks for a Connection or for new credentials, you choose the credential as you answer the request in [Change Requests](/console/agents/change-requests).
+- When an Agent asks for a Connection or for new credentials, you choose the credential as you answer the request in [Change Requests](/console/change-requests).
 - **View credential** in a Connection's edit dialog opens the **Integrations** tab with that credential highlighted.
 
 When an Agent uses the Connection, the Phase proxy on the machine that runs the Agent receives the credential's secret values and adds them to the Agent's calls. For an AWS Assume Role credential, it receives short-lived keys for the role. The Agent gets placeholders in place of the secret values. Some values that are not secret, such as a Cloudflare **ACCOUNT ID** or a PostgreSQL **USERNAME**, reach it unchanged. See [Connections](/cli/ai#connections) in the CLI docs.
