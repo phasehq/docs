@@ -1,0 +1,69 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description = 'Sync secrets from Phase to a Netlify site'
+
+<Tag variant="small">INTEGRATE</Tag>
+
+# Netlify
+
+You can use Phase to sync secrets to the environment variables of a Netlify site, for one deploy context at a time.
+
+<DocActions />
+
+<Warning>
+  When secret syncing is enabled, secrets stored inside Phase are treated as the
+  source of truth for the deploy context you choose. Values in that context are
+  overwritten, and values for keys that aren't in Phase are deleted. Import your
+  existing variables into Phase before you start.
+</Warning>
+
+### Prerequisites
+
+- An App in Phase with [Server-side Encryption (SSE)](/console/apps#settings) enabled
+- A Netlify site, and a Netlify user who can manage its environment variables
+
+## Step 1: Create a Netlify access token
+
+1. In Netlify, open your **User settings** > **Applications**, and under **Personal access tokens** click **New access token**.
+2. Give it a descriptive name, such as `phase-sync`, and choose an expiry. When it expires, update the token in Phase.
+3. If your team requires SAML single sign-on, tick **Allow access to my SAML-based Netlify team**.
+4. Click **Generate token** and copy it.
+
+The token acts as your Netlify user, so Phase can list and sync to the sites that user can manage in any of their teams. To limit what a sync can reach, create the token as a Netlify member who only belongs to the team you want to sync to.
+
+## Step 2: Store the token in Phase
+
+1. In the Phase Console, go to **Integrations** > **Third-party credentials** and click **Netlify** (under **Add credentials**, if you already have some).
+2. Paste the token into **Access token**, give the credentials a name, and click **Save**.
+
+## Step 3: Create the sync
+
+1. Go to your App in the Phase Console, open the **Syncing** tab, and select **Netlify** under **Create a new sync**.
+2. Select your Netlify credentials and click **Next**. Phase lists the teams and sites the token can see.
+3. Choose the Phase **Environment** and, optionally, a folder **Path** to sync from.
+4. Choose the **Netlify site** and the **Deploy context** to sync to:
+   - **Production**, **Deploy Previews** or **Branch deploys**
+   - **A branch**: one branch's deploys. Enter the branch name, such as `staging`, or a pattern such as `release/*`.
+   - **Preview Server**: Netlify's Preview Server and agent runners.
+   - **Local development**: `netlify dev` on your machine.
+   - **All deploy contexts**: one value for every context.
+5. (Optional) Turn on **Store Phase secrets as Netlify secrets**. Phase secrets of the Secret and Sealed types become Netlify [secret values](https://docs.netlify.com/build/environment-variables/secrets-controller/), which are write-only and which Netlify scans your builds for. Config secrets stay plain, and so do keys that frameworks build into public code, such as `NEXT_PUBLIC_*`, `VITE_*`, `GATSBY_*` and `REACT_APP_*`. Netlify doesn't allow secret values for local development or for all deploy contexts, and a variable can't be unmarked later.
+6. Confirm that you understand how the sync manages values, and click **Create**.
+
+Phase syncs the environment right away, and again every time its secrets change. Click **Manage** on the sync card to see each sync's result, pause it, or change its credentials.
+
+<Note>
+  Netlify applies environment variable changes on the site's next deploy. Trigger
+  a new deploy in Netlify to use the synced values right away.
+</Note>
+
+## How secrets are synced
+
+- **One deploy context**: Phase sets each secret's value for the chosen context, and deletes that context's values for keys that aren't in Phase. Values for other contexts, and your team's shared environment variables, are left alone.
+- **Variables with one value for all contexts**: when you sync to a single context, Phase gives each other context the variable's existing value and sets its own value for the chosen context, so other contexts keep working as before. A sync to **All deploy contexts** leaves alone variables that already have a value per context, and says so in its result.
+- **Secret values**: when a value should be secret and its variable already exists in Netlify without the secret flag, Phase marks the variable secret if its only other value is for local development, and keeps its scopes apart from post processing, which Netlify doesn't allow for secrets. Otherwise Phase leaves the variable unchanged and reports it. Netlify doesn't return secret values, so Phase writes them on every sync. Don't sync one variable both as a secret and as a plain value from two syncs: whichever runs first decides, and Netlify can't unmark a secret.
+- **Names and sizes**: Netlify variable names must start with a letter and contain only letters, numbers and underscores, up to 255 characters, and values can be up to 5,000 characters. If a key or value doesn't fit, Phase syncs nothing and the sync's result names the keys to fix.
+- **Read-only variables**: Netlify sets variables such as `URL`, `CONTEXT` and `BRANCH` itself and doesn't let a site override them, so Phase skips them.
+- **Functions**: in Lambda compatibility mode, a site's functions can use at most 4 KB of environment variables in total.
+- **Empty environments**: if the environment and path have no secrets, Phase doesn't delete the site's values, in case the path is wrong.
