@@ -81,9 +81,9 @@ Open an Environment, click **New Secret** > **Rotating Secret**, and pick **AWS 
 ### Provider config
 
 - **SES region** (SES SMTP only): the region you send email through. Phase lists the regions where SES offers SMTP. An SMTP password only works in the region it was made for.
-- **IAM user**: choose **An existing IAM user** or **A new IAM user that Phase creates**.
+- **IAM user**: pick a user from the list, or **New IAM user** at the top of it for a user Phase creates. If Phase finds no users it can list, the form starts on **New IAM user**.
 
-For an existing user, pick it from the list. AWS allows two access keys per user, and Phase uses both during a revocation delay, so the user shouldn't keep keys of its own. Once your app uses the key from Phase, delete the old key in AWS.
+For an existing user, AWS allows two access keys per user, and Phase uses both during a revocation delay, so the user shouldn't keep keys of its own. Once your app uses the key from Phase, delete the old key in AWS.
 
 For a new user, enter:
 
