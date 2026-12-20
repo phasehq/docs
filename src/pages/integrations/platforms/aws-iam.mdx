@@ -27,10 +27,6 @@ Choose your preferred method for authenticating Phase with AWS:
 <TabGroup title="Authentication Methods" subtitle="Select an authentication method.">
   <TabPanel title="Assume Role (Recommended)" slug="assume-role">
 
-<Note>
-Credentials saved before Phase made the External ID keep working. If one has no External ID, it shows a warning icon: open it with **Manage**, click **Generate**, add the new ID to the role's trust policy, and save.
-</Note>
-
 ## Phase Cloud
 
 Set up an IAM Role that Phase will assume to create short-lived IAM users for dynamic secrets. Create a policy with the required permissions, then create a role that trusts Phase with an External ID.
