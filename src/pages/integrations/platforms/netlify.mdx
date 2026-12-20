@@ -45,7 +45,7 @@ The token acts as your Netlify user, so Phase can list and sync to the sites tha
 4. Choose the **Netlify site** and the **Deploy context** to sync to:
    - **Production**, **Deploy Previews** or **Branch deploys**
    - **A branch**: one branch's deploys. Enter the branch name, such as `staging`, or a pattern such as `release/*`.
-   - **Preview Server**: Netlify's Preview Server and agent runners.
+   - **Preview Server & Agent Runners**: Netlify's Preview Server and agent runs.
    - **Local development**: `netlify dev` on your machine.
    - **All deploy contexts**: one value for every context.
 5. (Optional) Turn on **Store Phase secrets as Netlify secrets**. Phase secrets of the Secret and Sealed types become Netlify [secret values](https://docs.netlify.com/build/environment-variables/secrets-controller/), which are write-only and which Netlify scans your builds for. Config secrets stay plain, and so do keys that frameworks build into public code, such as `NEXT_PUBLIC_*`, `VITE_*`, `GATSBY_*` and `REACT_APP_*`. Netlify doesn't allow secret values for local development or for all deploy contexts, and a variable can't be unmarked later.
