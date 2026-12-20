@@ -1,0 +1,111 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description = 'Sync secrets from Phase to AWS Systems Manager Parameter Store'
+
+<Tag variant="small">INTEGRATE</Tag>
+
+# AWS Parameter Store
+
+You can use Phase to sync secrets to AWS Systems Manager Parameter Store. Each secret becomes its own parameter, so services such as Amazon ECS can reference them directly.
+
+<DocActions />
+
+### Prerequisites
+
+- An AWS account, and permission to create IAM roles in it
+- An App in Phase with [Server-side Encryption (SSE)](/console/apps#settings) enabled
+
+<Warning>
+  When secret syncing is enabled, secrets stored inside Phase are treated as the
+  source of truth. Parameters under the sync's path with the same names as your
+  Phase secrets are overwritten. When a secret is deleted in Phase, Phase deletes
+  the parameter if it created it.
+</Warning>
+
+## Set up AWS credentials
+
+Phase needs an IAM role it can assume in your AWS account.
+
+1.  In the Phase Console, go to **Integrations** > **Third-party credentials**, click **AWS** (under **Add credentials**, if you already have some) and select the **Assume Role** tab.
+2.  Enter your 12-digit **AWS account ID**.
+3.  Copy the script from the **AWS Parameter Store** tab and run it in [AWS CloudShell](https://console.aws.amazon.com/cloudshell/home), signed in to that account. It creates a role that Phase can assume only with the External ID Phase made for your organisation, and gives it the permissions below. It's safe to run again, and running another tab adds that integration to the same role.
+4.  Choose the **AWS Region**, give the credentials a **Name**, and click **Verify and save**.
+
+**Note**: CloudShell asks you to confirm before it pastes a script of more than one line. Click **Paste** to run it.
+
+If you already have AWS credentials in Phase, for example from AWS Secrets Manager, they need this policy too. When Phase can't list your parameters, the sync form shows a command that adds it to the credentials' role.
+
+To create the role by hand, for a self-hosted Phase instance, or to use access keys instead, follow the [AWS Secrets Manager authentication steps](/integrations/platforms/aws-secrets-manager#aws-authentication-setup) and attach this policy in place of the Secrets Manager one. Replace `YOUR_ACCOUNT_ID` with your AWS account ID:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PhaseParameterStoreList",
+      "Effect": "Allow",
+      "Action": ["ssm:DescribeParameters"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "PhaseParameterStoreSync",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameters",
+        "ssm:PutParameter",
+        "ssm:DeleteParameters",
+        "ssm:AddTagsToResource",
+        "ssm:RemoveTagsFromResource",
+        "ssm:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:ssm:*:YOUR_ACCOUNT_ID:parameter/*"
+    },
+    {
+      "Sid": "PhaseParameterStoreKms",
+      "Effect": "Allow",
+      "Action": ["kms:Encrypt", "kms:Decrypt", "kms:GenerateDataKey"],
+      "Resource": "arn:aws:kms:*:YOUR_ACCOUNT_ID:key/*",
+      "Condition": { "StringLike": { "kms:ViaService": "ssm.*" } }
+    }
+  ]
+}
+```
+
+## Create the sync
+
+1.  Go to your App in the Phase Console, open the **Syncing** tab and select **AWS Parameter Store** under **Create a new sync**.
+2.  Select your AWS credentials and the **AWS Region** to sync to, and click **Next**. Phase checks that it can list parameters in that region.
+3.  Choose the Phase **Environment** and, optionally, a folder **Path** to sync from.
+4.  Enter the **Parameter path**. Each secret is synced to `<parameter path>/<KEY>`: for example, with the path `/my-service/production`, `DATABASE_URL` becomes `/my-service/production/DATABASE_URL`. AWS reserves paths that begin with `aws` or `ssm`.
+5.  Choose how secrets map to parameter types:
+    - **SecureString for everything** (the default): every secret becomes a `SecureString` parameter.
+    - **Match each secret's type**: Config secrets become `String` parameters, and Secret and Sealed secrets become `SecureString` parameters.
+6.  (Optional) Enter a **KMS key** to encrypt `SecureString` parameters with a customer managed key: its ID, ARN, alias name (`alias/my-key`) or alias ARN. Leave it empty to use the AWS managed key (`aws/ssm`) for new parameters and keep existing parameters on their current key.
+7.  Confirm that you understand how the sync manages parameters, and click **Create**.
+
+Phase syncs the environment right away, and again every time its secrets change. Click **Manage** on the sync card to see each sync's result, pause it, or change its credentials.
+
+## How secrets are synced
+
+- **Names**: each secret becomes `<parameter path>/<KEY>`. Keys can only contain letters, numbers, periods, hyphens and underscores. If a key can't be used as a parameter name, Phase syncs nothing and the sync's result names the keys to rename.
+- **Which parameters Phase manages**: Phase tags each parameter it writes with `managed_by=phase`, `phase_sync` and `phase_org`, and the ones it creates with `phase_created` too. A parameter with the same name that Phase didn't create is overwritten and managed from then on. Phase leaves a parameter alone if another Phase sync manages it, and never touches parameters in other paths, including ones nested deeper under the sync's path.
+- **Deleted secrets**: when a secret is deleted in Phase, Phase deletes the parameter if it created it. A parameter Phase took over is kept, and Phase removes its tags and stops managing it.
+- **Empty values**: Parameter Store doesn't allow empty values, so Phase leaves a parameter as it was while its secret is empty, and says so in the sync's result.
+- **Large values**: a standard parameter holds up to 4 KB, and an advanced parameter up to 8 KB. Phase writes parameters in your account's default tier, and reports each value that's too large for it.
+- **Customer managed keys**: the key must be in the same region as the parameters, and its key policy must let the role use it. The role from the setup script can use the keys in its own account that allow it, and only through Parameter Store. Without a key of its own, the sync keeps existing parameters on the key they already use.
+
+## Use the parameters in Amazon ECS
+
+Reference each parameter in your task definition's `secrets`, by name or ARN. The task's execution role needs `ssm:GetParameters` on the parameters, and `kms:Decrypt` on the key if you use a customer managed key.
+
+```json
+"secrets": [
+  {
+    "name": "DATABASE_URL",
+    "valueFrom": "arn:aws:ssm:us-east-1:123456789012:parameter/my-service/production/DATABASE_URL"
+  }
+]
+```
+
+ECS reads parameters when a task starts, so deploy your service again to pick up changed values.
