@@ -45,7 +45,7 @@ To create the role by hand, for a self-hosted Phase instance, or to use access k
     {
       "Sid": "PhaseParameterStoreList",
       "Effect": "Allow",
-      "Action": ["ssm:DescribeParameters"],
+      "Action": ["ssm:DescribeParameters", "tag:GetResources"],
       "Resource": "*"
     },
     {
