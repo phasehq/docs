@@ -91,7 +91,8 @@ Click **Create and mint**. Phase sets the first password and the values appear u
 
 ## Operational notes
 
-- **Changes take a few minutes to finish.** A new password works within about a minute, but ElastiCache keeps the user in a "modifying" state for several minutes and refuses the next change until it's done. Phase waits for it, and retries a change that comes too early, so keep the revocation delay at 5 minutes or more.
+- **Changes take a few minutes.** ElastiCache needs about 4 minutes to apply a password change, and shows the user as "modifying" until it's done. Phase shows **Applying in AWS** meanwhile and keeps serving the current password, which still works. It switches your secrets to the new password once ElastiCache has applied it, and the revocation delay starts then.
+- **Rotations have a minimum length.** Adding the new password and removing the old one are two changes, so a rotation takes about 10 minutes with the default revocation delay. If you set a shorter rotation interval, Phase starts the next rotation as soon as ElastiCache is ready.
 - **Two passwords at most.** Each rotation keeps the current password next to the new one. If a rotation would need a third, Phase revokes the expiring password early. Keep the revocation delay shorter than the rotation interval.
 - **Revoking** sets the user's passwords to the ones still in use.
 - **One AWS account.** A Rotating Secret stays in the account its user is in. If you switch its credentials to another account, Phase refuses to change passwords there and shows the revoke as failed.
