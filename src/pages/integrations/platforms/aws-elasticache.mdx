@@ -68,7 +68,7 @@ Open an Environment, click **New Secret** > **Rotating Secret**, and pick **AWS 
 ### Provider config
 
 - **Region**: the region of the cache.
-- **ElastiCache user**: pick a user from the list, or **New user** at the top of it for a user Phase creates. If the region has no users Phase can rotate, the form starts on **New user**.
+- **ElastiCache user**: search for a user and pick it, or pick **New user** at the top of the list for a user Phase creates. If no user has the name you type, **New user** takes that name. If the region has no users Phase can rotate, the form starts on **New user**.
 
 For an existing user, ElastiCache doesn't reveal passwords, so the first rotation replaces the user's current passwords. Update anything that still uses the old password when the first value appears, or rotate a new user instead. ElastiCache's built-in `default` user can't be changed, so it isn't listed.
 

@@ -52,6 +52,7 @@ Follow the role setup in [AWS Secrets Manager](/integrations/platforms/aws-secre
         "iam:CreateAccessKey",
         "iam:DeleteAccessKey",
         "iam:ListAccessKeys",
+        "iam:GetAccessKeyLastUsed",
         "iam:CreateUser",
         "iam:TagUser",
         "iam:DeleteUser",
@@ -72,7 +73,7 @@ Follow the role setup in [AWS Secrets Manager](/integrations/platforms/aws-secre
 }
 ```
 
-These permissions let Phase create users and access keys, so treat the role like an administrator's. If Phase only rotates users you already have, `iam:ListUsers`, `iam:ListUserTags`, `iam:CreateAccessKey` and `iam:DeleteAccessKey` are enough, and you can limit `Resource` to those users.
+These permissions let Phase create users and access keys, so treat the role like an administrator's. If Phase only rotates users you already have, `iam:ListUsers`, `iam:ListUserTags`, `iam:CreateAccessKey`, `iam:DeleteAccessKey`, `iam:ListAccessKeys` and `iam:GetAccessKeyLastUsed` are enough, and you can limit `Resource` to those users. The last two let Phase show the keys a user already has and when each was last used.
 
 ## Create a Rotating Secret
 
@@ -81,11 +82,20 @@ Open an Environment, click **New Secret** > **Rotating Secret**, and pick **AWS 
 ### Provider config
 
 - **SES region** (SES SMTP only): the region you send email through. Phase lists the regions where SES offers SMTP. An SMTP password only works in the region it was made for.
-- **IAM user**: pick a user from the list, or **New IAM user** at the top of it for a user Phase creates. If Phase finds no users it can list, the form starts on **New IAM user**.
+- **IAM user**: search for a user and pick it, or pick **New IAM user** at the top of the list for a user Phase creates. If no user has the name you type, **New IAM user** takes that name. If Phase finds no users it can list, the form starts on **New IAM user**.
 
-For an existing user, AWS allows two access keys per user, and Phase uses both during a revocation delay, so the user shouldn't keep keys of its own. Once your app uses the key from Phase, delete the old key in AWS.
+#### If the user already has access keys
 
-For a new user, enter:
+AWS allows two access keys per user, and Phase needs both to rotate without downtime: one for the new key, and one for the key it replaces. When you click **Create and mint** for a user that already has keys, Phase shows them with when each was last used:
+
+- **One key**: it keeps working until the first rotation. Phase deletes it then, so move your apps to the new secrets before that.
+- **Two keys**: choose one for Phase to delete now. The other keeps working until the first rotation.
+
+AWS can't restore a deleted key, and can take a few hours to report that a key was used, so check before you choose. Until Phase deletes a key it didn't make, the key is listed under **Credentials** as **Not made by Phase**, and deleting the Rotating Secret leaves it alone.
+
+#### New users
+
+Enter:
 
 - **New user name**, and optionally a **Path**.
 - **Managed policy ARNs**, an **Inline policy** and **Groups**, for what the user can do. For SES SMTP, the inline policy defaults to allowing `ses:SendRawEmail`.
@@ -119,6 +129,7 @@ Click **Create and mint**. Phase creates the first access key and the values app
 
 ## Troubleshooting
 
-- **"already has 2 access keys"**: the user has a key Phase doesn't manage. Delete the one that isn't in use in AWS. Phase retries.
+- **"already has 2 access keys"**: someone made a key on the user after you set up rotation. Open **Manage** on the Rotating Secret, click **Choose a key to delete**, and Phase deletes it and rotates.
+- **"service credentials are an access key of"**: Phase signs in with a key of the user it would rotate. Pick another user, or give Phase a role.
 - **`AccessDenied`**: the role is missing the **IAM and SES rotation** permissions. Run that tab's script again.
 - **SMTP authentication fails**: check that the **SES region** matches the SMTP host you connect to, and that the user can send with `ses:SendRawEmail`.
