@@ -76,7 +76,7 @@ For a new user, enter:
 
 - **User ID** and **Username**: the username is what clients log in with.
 - **Access string**: the user's permissions, such as `on ~app:* +@read +@write`. Defaults to `on ~* +@all`.
-- **User group**: Phase adds the user to this group, so caches using the group accept it. The user gets the group's engine, Valkey or Redis OSS.
+- **User group**: Phase adds the user to this group, so caches using the group accept it. The user gets the group's engine, Valkey or Redis OSS. AWS's own `default.iam-user-group` can't be changed, so it isn't listed.
 
 Phase tags the user it creates with `phase-rotating-secret`, and deletes it when you delete the Rotating Secret. Phase never takes over or deletes a user it didn't create.
 
