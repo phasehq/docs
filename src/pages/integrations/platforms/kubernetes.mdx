@@ -36,7 +36,7 @@ helm repo add phase https://helm.phase.dev && helm repo update
 Install the Phase Secrets Operator:
 
 ```fish
-helm install phase-secrets-operator phase/phase-kubernetes-operator --set image.tag=v2.0.2
+helm install phase-secrets-operator phase/phase-kubernetes-operator --set image.tag=v3.0.0
 ```
 
 It's best practice to specify the version in production environments to avoid
@@ -44,20 +44,67 @@ unintended upgrades. Find available versions on our [GitHub
 releases](https://github.com/phasehq/kubernetes-secrets-operator/releases).
 
   </TabPanel>
+  <TabPanel title="Upgrade from v2" slug="upgrade-v2">
+
+Version 3.0 has one breaking change: a `PhaseSecret` can only reference Secrets in its own namespace, unless a cluster admin allows more. See [Namespaces](#namespaces) for the details. The CRD fields are the same as in v2, so you don't need to re-apply the CRD.
+
+#### 1. Find the resources that need a change
+
+This lists every `PhaseSecret` that reads its service token from another namespace, or writes Secrets to one:
+
+```fish
+kubectl get phasesecrets.secrets.phase.dev -A --no-headers \
+  -o custom-columns='NS:.metadata.namespace,NAME:.metadata.name,TOKEN:.spec.authentication.serviceToken.serviceTokenSecretReference.secretNamespace,SECRETS:.spec.managedSecretReferences[*].secretNamespace' |
+awk '{ n = split($3 "," $4, ref, ","); for (i = 1; i <= n; i++) if (ref[i] != "<none>" && ref[i] != $1) { print; next } }'
+```
+
+If it prints nothing, skip to step 3.
+
+#### 2. Update them
+
+| Your setup today | What to do |
+| ---------------- | ---------- |
+| The service token Secret is in another namespace | Create the token Secret in the namespace of the `PhaseSecret`, and point `secretNamespace` to that namespace. |
+| The `PhaseSecret` writes a Secret to another namespace | Create the token Secret and the `PhaseSecret` in that namespace, then delete the old `PhaseSecret`. |
+| One `PhaseSecret` writes Secrets to several namespaces | Do the same with one `PhaseSecret` in each namespace. |
+| Only cluster admins manage `PhaseSecret` resources, from one central namespace | Leave them as they are, and [allow that namespace](#managing-secrets-from-a-central-namespace) when you upgrade. |
+
+You can make the first three changes on v2, before you upgrade. The synced Secrets stay in place throughout.
+
+#### 3. Upgrade the Helm release
+
+```fish
+helm repo update phase
+helm upgrade phase-secrets-operator phase/phase-kubernetes-operator --set image.tag=v3.0.0
+```
+
+To allow a central namespace, also pass `--set operator.env.PHASE_OPERATOR_ALLOW_CROSS_NAMESPACE_FROM=<namespace>`.
+
+#### 4. Verify
+
+```fish
+kubectl get events -A --field-selector reason=CrossNamespaceReferenceDenied
+```
+
+This should find nothing. If it lists a `PhaseSecret`, that resource still needs a change from step 2. Its Secrets have not been deleted, but they no longer receive updates.
+
+  </TabPanel>
   <TabPanel title="Upgrade from v1" slug="upgrade-v1">
 
 Version 2.0 replaces the Python/Kopf operator with a Go/controller-runtime operator. Existing `PhaseSecret` resources and the Kubernetes Secrets they manage are preserved across the upgrade. The `secrets.phase.dev/v1alpha1` API and all legacy fields remain supported.
+
+Version 3.0 also limits each `PhaseSecret` to [its own namespace](#namespaces). Before you start, follow steps 1 and 2 of the **Upgrade from v2** tab. They work the same way on v1.
 
 <Note>
   A simple `helm upgrade` swaps the operator image but does **not** upgrade the CRD, and it does not remove the finalizer the v1 operator added to your `PhaseSecret` resources. Both are handled manually in the steps below.
 </Note>
 
-#### 1. Apply the v2 CRD
+#### 1. Apply the v3 CRD
 
-Helm only installs CRDs on first install, so apply the v2 CRD before upgrading. This makes the new fields (`phaseAppId`, `template.metadata`, `redeployLabelSelector`) available and is safe to run while the v1 operator is still running:
+Helm only installs CRDs on first install, so apply the v3 CRD before upgrading. This makes the new fields (`phaseAppId`, `template.metadata`, `redeployLabelSelector`) available and is safe to run while the v1 operator is still running:
 
 ```fish
-kubectl apply -f https://raw.githubusercontent.com/phasehq/kubernetes-secrets-operator/v2.0.2/phase-kubernetes-operator/crds/crd-template.yaml
+kubectl apply -f https://raw.githubusercontent.com/phasehq/kubernetes-secrets-operator/v3.0.0/phase-kubernetes-operator/crds/crd-template.yaml
 ```
 
 Because the CRD was originally created by Helm, `kubectl apply` prints a one-time
@@ -68,12 +115,12 @@ automatically. This is expected and safe.
 
 ```fish
 helm repo update phase
-helm upgrade phase-secrets-operator phase/phase-kubernetes-operator --set image.tag=v2.0.2
+helm upgrade phase-secrets-operator phase/phase-kubernetes-operator --set image.tag=v3.0.0
 ```
 
 #### 3. Remove the legacy finalizer from existing resources
 
-The v1 operator added a `kopf.zalando.org/KopfFinalizerMarker` finalizer to every `PhaseSecret`. The v2 operator does not use it, so it is left behind after the upgrade. If it is not removed, deleting a `PhaseSecret` later will hang indefinitely in `Terminating`. Clear it from all existing resources once, after upgrading:
+The v1 operator added a `kopf.zalando.org/KopfFinalizerMarker` finalizer to every `PhaseSecret`. Newer versions do not use it, so it is left behind after the upgrade. If it is not removed, deleting a `PhaseSecret` later will hang indefinitely in `Terminating`. Clear it from all existing resources once, after upgrading:
 
 ```fish
 kubectl get phasesecrets.secrets.phase.dev -A \
@@ -94,7 +141,7 @@ kubectl -n <operator-namespace> logs deploy/phase-secrets-operator-phase-kuberne
 ```
 
 <Note>
-  Rolling back with `helm rollback` restores the v1 operator. The v2 CRD is backward compatible and is not reverted, so existing resources continue to work.
+  Rolling back with `helm rollback` restores the v1 operator. The v3 CRD is backward compatible and is not reverted, so existing resources continue to work.
 </Note>
 
 **Reference handling changed in v2.** In v1, unresolved `${...}` references were synced
@@ -210,17 +257,19 @@ kubectl get secret my-application-secret -o yaml
   </Property>
   <Property
     name="authentication.serviceToken.serviceTokenSecretReference.secretNamespace"
-    type="required"
+    type="optional"
   >
     The namespace of the Kubernetes managed secret containing your Phase Service
-    Token.
+    Token. <b>Default</b>: the namespace of the `PhaseSecret`. Other namespaces
+    are [refused by default](#namespaces).
   </Property>
   <Property name="managedSecretReferences.secretName">
     Name of the Kubernetes managed secret that Phase will sync secrets to.
   </Property>
-  <Property name="managedSecretReferences.secretNamespace">
+  <Property name="managedSecretReferences.secretNamespace" type="optional">
     The namespace of the Kubernetes managed secret that Phase will sync secrets
-    to.
+    to. <b>Default</b>: the namespace of the `PhaseSecret`. Other namespaces are
+    [refused by default](#namespaces).
   </Property>
   <Property name="managedSecretReferences.secretType" type="optional">
     The type of the Kubernetes Secret. Options include: "Opaque",
@@ -245,7 +294,7 @@ kubectl get secret my-application-secret -o yaml
   <Property name="redeployLabelSelector" type="optional">
     Kubernetes label selector used to limit which Deployments are scanned for
     auto-redeploy. If omitted, the operator
-    scans all Deployments in the namespace of the managed Secret. Suitable for large deployments.
+    scans all Deployments in the namespace of the `PhaseSecret`. Suitable for large deployments.
   </Property>
   <Property name="onSecretReferenceError" type="optional">
     Policy when a Phase secret reference (`${...}`) cannot be resolved. `Fail`
@@ -255,6 +304,32 @@ kubectl get secret my-application-secret -o yaml
     `PhaseSecret` naming the affected secret. Options: `Fail`, `Warn`.
   </Property>
 </Properties>
+
+## Namespaces
+
+A `PhaseSecret` can only reference Secrets in its own namespace. This applies to the service token it reads and to the managed Secrets it writes. Keep all three in the namespace of the Deployments that use the Secrets, and you can leave out `secretNamespace`. The operator itself can run in any namespace.
+
+To sync secrets to several namespaces, create a service token Secret and a `PhaseSecret` in each of them.
+
+A reference to another namespace is refused, and reported as a `CrossNamespaceReferenceDenied` [event](#check-events) on the `PhaseSecret`. Its other managed Secrets keep syncing.
+
+### Managing Secrets from a central namespace
+
+If you manage all your `PhaseSecret` resources from one central namespace, a cluster admin can allow that namespace in the Helm values:
+
+```yaml
+operator:
+  env:
+    PHASE_OPERATOR_ALLOW_CROSS_NAMESPACE_FROM: 'platform'
+```
+
+List the namespaces your `PhaseSecret` resources are in, not the namespaces they write to. Separate several with spaces or commas, or use `*` to allow every namespace.
+
+<Warning>
+  Anyone who can create or edit a `PhaseSecret` in a listed namespace can use
+  and overwrite Secrets in every namespace. Only list namespaces that are
+  restricted to cluster admins, and avoid `default`.
+</Warning>
 
 ## Secret processors:
 
@@ -580,8 +655,8 @@ The Phase Secrets Operator makes a few deliberate tradeoffs:
   modes a Warning event is recorded on the `PhaseSecret` naming the affected secret.
 - Auto-redeploy requires `secrets.phase.dev/redeploy`, an `envFrom.secretRef`
   match, and a changed managed Secret.
-- Service account token and managed Secret namespaces are explicit; auto-redeploy scans
-  Deployments in the `PhaseSecret` namespace.
+- A `PhaseSecret` is confined to [its own namespace](#namespaces) unless a cluster admin
+  allows more. Auto-redeploy always scans Deployments in the `PhaseSecret` namespace only.
 
 Transient Phase API failures are retried before the reconcile is requeued. Rate
 limits (`429`) and server errors (`5xx`) use the same retry and backoff settings.
@@ -600,7 +675,7 @@ operator:
 ### Security Considerations
 
 - **Least Privilege**: Ensure applications have access only to the secrets they need.
-- **RBAC Policies**: Implement Role-Based Access Control policies to restrict access to secrets.
+- **RBAC Policies**: Implement Role-Based Access Control policies to restrict access to secrets. The operator writes Secrets on behalf of a `PhaseSecret`, so treat permission to create a `PhaseSecret` like permission to create Secrets in that namespace.
 
 ### Troubleshooting and Debugging the Phase Kubernetes Operator
 
