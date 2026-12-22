@@ -347,6 +347,10 @@ export const navigation = [
         href: '/integrations/platforms/aws-elastic-container-service',
       },
       {
+        title: 'AWS Parameter Store',
+        href: '/integrations/platforms/aws-parameter-store',
+      },
+      {
         title: 'AWS Secrets Manager',
         href: '/integrations/platforms/aws-secrets-manager',
       },
