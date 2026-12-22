@@ -122,9 +122,9 @@ Click **Create and mint**. Phase creates the first access key and the values app
 
 ## Operational notes
 
-- **New keys are checked before they're published.** IAM can take a few seconds to accept a new key, so Phase waits until it works, for up to 20 seconds.
+- **New keys get a minute before they're published.** IAM can take a few seconds to accept a new key. A scheduled rotation shows **Rotating in AWS** for about a minute and keeps serving the current key, which still works. The first key, and one from **Rotate now**, is published as soon as it works, or after 20 seconds.
 - **Two keys at most.** If a rotation would need a third key, Phase deletes the expiring key early. Keep the revocation delay shorter than the rotation interval.
-- **One AWS account.** A Rotating Secret stays in the account its keys were made in. If you switch its credentials to another account, Phase can't delete the old keys and shows the revoke as failed.
+- **One AWS account.** A Rotating Secret stays in the account its keys were made in, so you can only switch it to other credentials for that account.
 - **Deleting the Rotating Secret** deletes the keys Phase made, and the user too if Phase created it.
 
 ## Troubleshooting
