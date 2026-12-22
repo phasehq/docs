@@ -388,6 +388,7 @@ export const navigation = [
       },
       { title: 'GitLab CI', href: '/integrations/platforms/gitlab-ci' },
       { title: 'Vercel', href: '/integrations/platforms/vercel' },
+      { title: 'Netlify', href: '/integrations/platforms/netlify' },
       { title: 'Railway', href: '/integrations/platforms/railway' },
       { title: 'Render', href: '/integrations/platforms/render' },
       { title: 'Supabase', href: '/integrations/platforms/supabase' },
