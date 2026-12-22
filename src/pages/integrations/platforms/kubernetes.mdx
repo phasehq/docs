@@ -82,6 +82,16 @@ To allow a central namespace, also pass `--set operator.env.PHASE_OPERATOR_ALLOW
 
 #### 4. Verify
 
+Check which version is running:
+
+```fish
+kubectl get deploy -A -o wide | grep phase-kubernetes-operator
+```
+
+The image should be `phasehq/kubernetes-operator:v3.0.0`. If it's `latest` or a v2 tag, the old operator may still be running. Set `image.tag` to `v3.0.0`, in your values file too if you keep one, and upgrade again.
+
+Then check for references that are refused:
+
 ```fish
 kubectl get events -A --field-selector reason=CrossNamespaceReferenceDenied
 ```
