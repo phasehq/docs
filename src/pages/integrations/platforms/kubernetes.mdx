@@ -43,10 +43,20 @@ It's best practice to specify the version in production environments to avoid
 unintended upgrades. Find available versions on our [GitHub
 releases](https://github.com/phasehq/kubernetes-secrets-operator/releases).
 
+If v1 was ever installed on this cluster, first apply the CRD as in step 1 of the **Upgrade from v1** tab. Uninstalling v1 leaves its old CRD behind, and Helm doesn't replace it.
+
   </TabPanel>
   <TabPanel title="Upgrade from v2" slug="upgrade-v2">
 
 Version 3.0 has one breaking change: a `PhaseSecret` can only reference Secrets in its own namespace, unless a cluster admin allows more. See [Namespaces](#namespaces) for the details. The CRD fields are the same as in v2, so you don't need to re-apply the CRD.
+
+If you never set `image.tag`, your operator follows the `latest` image, and can move to v3 on its own when its pod starts on another node. To stay on v2 until you're ready, or to go back to it, pin the version:
+
+```fish
+helm upgrade phase-secrets-operator phase/phase-kubernetes-operator --version 2.0.2 --reuse-values --set image.tag=v2.0.2
+```
+
+If the operator is installed in its own namespace, add `-n <namespace>` to the Helm commands below.
 
 #### 1. Find the resources that need a change
 
@@ -55,7 +65,7 @@ This lists every `PhaseSecret` that reads its service token from another namespa
 ```fish
 kubectl get phasesecrets.secrets.phase.dev -A --no-headers \
   -o custom-columns='NS:.metadata.namespace,NAME:.metadata.name,TOKEN:.spec.authentication.serviceToken.serviceTokenSecretReference.secretNamespace,SECRETS:.spec.managedSecretReferences[*].secretNamespace' |
-awk '{ n = split($3 "," $4, ref, ","); for (i = 1; i <= n; i++) if (ref[i] != "<none>" && ref[i] != $1) { print; next } }'
+awk '{ n = split($3 "," $4, ref, ","); for (i = 1; i <= n; i++) if (ref[i] !~ /^(<none>)?$/ && ref[i] != $1) { print; next } }'
 ```
 
 If it prints nothing, skip to step 3.
@@ -64,46 +74,60 @@ If it prints nothing, skip to step 3.
 
 | Your setup today | What to do |
 | ---------------- | ---------- |
-| The service token Secret is in another namespace | Create the token Secret in the namespace of the `PhaseSecret`, and point `secretNamespace` to that namespace. |
+| The service token Secret is in another namespace | Create the [token Secret](#2-create-a-service-account-token-secret-in-kubernetes) in the namespace of the `PhaseSecret`, and point `secretNamespace` to that namespace. |
 | The `PhaseSecret` writes a Secret to another namespace | Create the token Secret and the `PhaseSecret` in that namespace, then delete the old `PhaseSecret`. |
 | One `PhaseSecret` writes Secrets to several namespaces | Do the same with one `PhaseSecret` in each namespace. |
 | Only cluster admins manage `PhaseSecret` resources, from one central namespace | Leave them as they are, and [allow that namespace](#managing-secrets-from-a-central-namespace) when you upgrade. |
 
-You can make the first three changes on v2, before you upgrade. The synced Secrets stay in place throughout.
+In a new `PhaseSecret`, point each `secretNamespace` to its own namespace, or leave it out. Give each namespace a service token that can only read the apps it needs, not a copy of a shared one. Anyone who can create a `PhaseSecret` in a namespace can sync everything its token can read.
+
+You can make the first three changes on v2, before you upgrade. The synced Secrets stay in place throughout. When you're done, repeat the command from step 1. It should only list resources in a namespace that you are going to allow.
+
+After a move, Deployments in that namespace with the [redeploy annotation](#4-auto-redeploying-deployments-when-secrets-change) restart when their secrets change. They didn't while the `PhaseSecret` was in another namespace.
+
+If you can't change everything first, allow the namespaces in the first column for now. Make the changes on v3, then upgrade once more with the setting empty. Until then, those namespaces are as open as on v2.
 
 #### 3. Upgrade the Helm release
 
 ```fish
 helm repo update phase
-helm upgrade phase-secrets-operator phase/phase-kubernetes-operator --set image.tag=v3.0.0
+helm upgrade phase-secrets-operator phase/phase-kubernetes-operator --reset-then-reuse-values --set image.tag=v3.0.0
 ```
 
-To allow a central namespace, also pass `--set operator.env.PHASE_OPERATOR_ALLOW_CROSS_NAMESPACE_FROM=<namespace>`.
+To allow a namespace, also pass `--set "operator.env.PHASE_OPERATOR_ALLOW_CROSS_NAMESPACE_FROM=<namespace>"`. Separate several with spaces. To clear the setting later, pass it with nothing after the `=`.
+
+`--reset-then-reuse-values` keeps the values you set before, on this upgrade and on later ones. It needs Helm 3.14 or newer. On older versions, leave it out and pass all your values again, every time you upgrade.
 
 #### 4. Verify
 
 Check which version is running:
 
 ```fish
-kubectl get deploy -A -o wide | grep phase-kubernetes-operator
+kubectl get pods -A -o custom-columns='NAME:.metadata.name,IMAGE:.spec.containers[*].image,READY:.status.containerStatuses[*].ready' | grep phase-kubernetes-operator
 ```
 
-The image should be `phasehq/kubernetes-operator:v3.0.0`. If it's `latest` or a v2 tag, the old operator may still be running. Set `image.tag` to `v3.0.0`, in your values file too if you keep one, and upgrade again.
+This should list one pod, with the image `phasehq/kubernetes-operator:v3.0.0` and `true`. If it still lists a second one, wait and run it again. If the image is `latest` or a v2 tag, the old operator may still be running. Set `image.tag` to `v3.0.0`, in your values file too if you keep one, and upgrade again.
 
-Then check for references that are refused:
+A minute later, check that no `PhaseSecret` reports a problem:
 
 ```fish
-kubectl get events -A --field-selector reason=CrossNamespaceReferenceDenied
+kubectl get events -A --field-selector involvedObject.kind=PhaseSecret,type=Warning
 ```
 
-This should find nothing. If it lists a `PhaseSecret`, that resource still needs a change from step 2. Its Secrets have not been deleted, but they no longer receive updates.
+This should find nothing. `CrossNamespaceReferenceDenied` means that the `PhaseSecret` still needs a change from step 2. Its Secrets have not been deleted, but they no longer receive updates. Events stay visible for an hour, so once you've made a change, repeat the command from step 1 to see what is left.
 
   </TabPanel>
   <TabPanel title="Upgrade from v1" slug="upgrade-v1">
 
 Version 2.0 replaces the Python/Kopf operator with a Go/controller-runtime operator. Existing `PhaseSecret` resources and the Kubernetes Secrets they manage are preserved across the upgrade. The `secrets.phase.dev/v1alpha1` API and all legacy fields remain supported.
 
-Version 3.0 also limits each `PhaseSecret` to [its own namespace](#namespaces). Before you start, follow steps 1 and 2 of the **Upgrade from v2** tab. They work the same way on v1.
+Version 3.0 also limits each `PhaseSecret` to [its own namespace](#namespaces). Before you start, run the command from step 1 of the **Upgrade from v2** tab. If it lists any resources:
+
+1. Allow the namespaces in the first column when you upgrade, so that nothing stops syncing.
+2. Once v3 is running, make the changes from step 2 of that tab.
+3. Upgrade once more, with the setting empty.
+
+Don't make those changes on v1. It can only run a limited number of `PhaseSecret` resources at a time, so new ones may not start to sync.
 
 <Note>
   A simple `helm upgrade` swaps the operator image but does **not** upgrade the CRD, and it does not remove the finalizer the v1 operator added to your `PhaseSecret` resources. Both are handled manually in the steps below.
@@ -125,8 +149,10 @@ automatically. This is expected and safe.
 
 ```fish
 helm repo update phase
-helm upgrade phase-secrets-operator phase/phase-kubernetes-operator --set image.tag=v3.0.0
+helm upgrade phase-secrets-operator phase/phase-kubernetes-operator --reset-then-reuse-values --set image.tag=v3.0.0
 ```
+
+To allow namespaces, also pass `--set "operator.env.PHASE_OPERATOR_ALLOW_CROSS_NAMESPACE_FROM=<namespaces>"`, separated by spaces.
 
 #### 3. Remove the legacy finalizer from existing resources
 
@@ -150,8 +176,10 @@ kubectl -n <operator-namespace> get pods
 kubectl -n <operator-namespace> logs deploy/phase-secrets-operator-phase-kubernetes-operator | grep "PhaseSecret sync complete"
 ```
 
+Then check that no `PhaseSecret` reports a problem, as in step 4 of the **Upgrade from v2** tab.
+
 <Note>
-  Rolling back with `helm rollback` restores the v1 operator. The v3 CRD is backward compatible and is not reverted, so existing resources continue to work.
+  Rolling back with `helm rollback` restores the v1 operator, if that release had `image.tag` set. The v3 CRD is backward compatible and is not reverted, so existing resources continue to work.
 </Note>
 
 **Reference handling changed in v2.** In v1, unresolved `${...}` references were synced
@@ -321,7 +349,7 @@ A `PhaseSecret` can only reference Secrets in its own namespace. This applies to
 
 To sync secrets to several namespaces, create a service token Secret and a `PhaseSecret` in each of them.
 
-A reference to another namespace is refused, and reported as a `CrossNamespaceReferenceDenied` [event](#check-events) on the `PhaseSecret`. Its other managed Secrets keep syncing.
+A reference to another namespace is refused, and reported as a `CrossNamespaceReferenceDenied` [event](#check-events) on the `PhaseSecret`. Its other managed Secrets keep syncing, unless the refused reference is the service token. Then nothing syncs.
 
 ### Managing Secrets from a central namespace
 
@@ -748,7 +776,7 @@ kubectl get phasesecret example-phase-secret -n default -o yaml
 
 ### Check Events
 
-View Kubernetes events for a timeline of cluster activities:
+Refused references and failures to read the service token, fetch from Phase or write a Secret are reported as Warning events on the `PhaseSecret`:
 
 ```fish
 kubectl describe phasesecret example-phase-secret -n default
@@ -773,10 +801,10 @@ kubectl get clusterrolebinding <operator-cluster-rolebinding>
 
 ### Operator Version and Updates
 
-Compare the deployed version with the latest available version:
+Check which version is running, and compare it with the [latest release](https://github.com/phasehq/kubernetes-secrets-operator/releases). `helm list` only shows the version of the chart.
 
 ```fish
-helm list -n <operator-namespace>
+kubectl get pods -n <operator-namespace> -o custom-columns='NAME:.metadata.name,IMAGE:.spec.containers[*].image,READY:.status.containerStatuses[*].ready'
 ```
 
 ### Resource Limits and Quotas
