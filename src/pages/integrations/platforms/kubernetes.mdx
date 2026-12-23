@@ -22,7 +22,7 @@ This section provides a step-by-step guide to help you get started with the Phas
 
 <Diagram caption="The operator syncs each app's secrets into the namespace that uses them" minWidth={820}>
 {`
-%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 30, "padding": 13, "subGraphTitleMargin": {"top": 4, "bottom": 8}}, "themeCSS": ".node rect { rx: 16px; ry: 16px; } .cluster rect { rx: 18px; ry: 18px; } .cluster-label p { font-weight: 600; } .node p { min-width: 110px; } .operator small { display: inline-block; margin-top: 8px; text-align: left; }"}}%%
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 30, "padding": 13, "subGraphTitleMargin": {"top": 4, "bottom": 8}}, "themeCSS": ".node rect { rx: 16px; ry: 16px; } .cluster rect { rx: 18px; ry: 18px; } .cluster-label p { font-weight: 600; } .node p { min-width: 110px; } .operator small { display: inline-block; margin-top: 8px; line-height: 2.1; text-align: left; }"}}%%
 graph LR
     subgraph Console["Phase Console"]
         AppX["<b>Application X</b><br/><small>API_TOKEN<br/>SECRET_KEY</small>"]
