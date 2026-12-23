@@ -283,8 +283,7 @@ kubectl get secret my-application-secret -o yaml
   </Property>
   <Property name="pollingInterval" type="optional">
     Interval in seconds to poll for secret updates. For near real-time syncing,
-    it is recommended to set this value to 5 seconds or less.{' '}
-    <b>Default</b>: `60`.
+    set this to `5`, the lowest value allowed. <b>Default</b>: `60`.
   </Property>
   <Property
     name="authentication.serviceToken.serviceTokenSecretReference.secretName"
@@ -430,15 +429,15 @@ managedSecretReferences:
 
 The `processors` field can also transform secret values during ingestion:
 
-- `asName`: Renames the secret key. For instance, `PKCS12_PRIVATE_KEY` is renamed to `tls.crt`.
+- `asName`: Renames the secret key. For instance, `PKCS12_PRIVATE_KEY` is renamed to `tls.key`.
 - `type`: Specifies the encoding type of the secret. `base64` indicates that the secret is already base64 encoded. If a secret is set to `type: "plain"`, which is the default, the Kubernetes operator will encode it in base64.
 
 #### Example: **PKCS12** Secret Transformation
 
-Suppose we have the following secrets stored in the Phase service:
+Suppose we have the following secrets stored in the Phase service, both with the tag `certs`:
 
-1. `PKCS12_PRIVATE_KEY`: A private key in PKCS12 format, already base64 encoded.
-2. `PKCS12_CERTIFICATE`: A certificate in PKCS12 format, also already base64 encoded.
+1. `PKCS12_PRIVATE_KEY`: The private key from a PKCS12 file, exported as PEM and base64 encoded.
+2. `PKCS12_CERTIFICATE`: The certificate from the same file, also exported as PEM and base64 encoded.
 
 In the custom resource, these are handled as follows:
 
@@ -465,17 +464,17 @@ spec:
       secretType: 'kubernetes.io/tls'
       processors:
         PKCS12_PRIVATE_KEY:
-          asName: 'tls.crt'
+          asName: 'tls.key'
           type: 'base64'
         PKCS12_CERTIFICATE:
-          asName: 'tls.key'
+          asName: 'tls.crt'
           type: 'base64'
 ```
 
 | Secret Stored in Phase Console | Secret synced in Kubernetes Cluster |
 | ------------------------------ | ----------------------------------- |
-| `PKCS12_PRIVATE_KEY`           | `tls.crt` (base64 encoded)          |
-| `PKCS12_CERTIFICATE`           | `tls.key` (base64 encoded)          |
+| `PKCS12_PRIVATE_KEY`           | `tls.key` (base64 encoded)          |
+| `PKCS12_CERTIFICATE`           | `tls.crt` (base64 encoded)          |
 
 ## Managed Kubernetes Secret metadata
 
@@ -739,23 +738,30 @@ ERROR failed to fetch Phase secrets
 
 ### Check Sync Status
 
-The Phase Kubernetes Operator only initiates a full secret sync when a change is made in your source environment in Phase or the `PhaseSecret` spec changes. The operator will periodically check for changes and store the last synced Phase timestamp and spec hash in the following format `{namespace}:{cr_name}:{cr_uid}` at `/tmp/phase_sync_status.json` location. This file is stored in the operator pod filesystem and may be reset when the pod is recreated. You may choose to delete this file to manually force a full sync.
-
-View the sync status to see if the operator is trying to sync secrets that are not present in the Phase Console:
+The Phase Kubernetes Operator only initiates a full secret sync when a change is made in your source environment in Phase or the `PhaseSecret` spec changes. It checks for changes every `pollingInterval`, and logs each full sync:
 
 ```fish
-cat /tmp/phase_sync_status.json
+kubectl logs <operator-pod-name> | grep "PhaseSecret sync complete"
 ```
 
-Example output:
+Example output, shortened and formatted:
 
 ```json
 {
-  "default:example-phase-secret:a6244420-a712-4ac2-b9c2-eae80ea5cdba": {
-    "updated_at": "2025-08-13T09:39:21.940863Z",
-    "spec_hash": "7d4c5b7f0a5d7a9b"
-  }
+  "level": "info",
+  "ts": "2025-08-13T09:39:21Z",
+  "msg": "PhaseSecret sync complete",
+  "phasesecret": "default/example-phase-secret",
+  "managedSecretCount": 1,
+  "changed": 1,
+  "nextSyncAfter": "5.3s"
 }
+```
+
+To force a full sync, restart the operator. This also restores managed Secrets that were edited or deleted by hand:
+
+```fish
+kubectl rollout restart deployment <operator-deployment-name> -n <operator-namespace>
 ```
 
 ### Verify Operator Status
