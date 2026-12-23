@@ -22,25 +22,25 @@ This section provides a step-by-step guide to help you get started with the Phas
 
 <Diagram caption="The operator syncs each app's secrets into the namespace that uses them" minWidth={820}>
 {`
-%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 30, "padding": 13, "subGraphTitleMargin": {"top": 4, "bottom": 8}}, "themeCSS": ".node rect { rx: 16px; ry: 16px; } .cluster rect { rx: 18px; ry: 18px; } .cluster-label p { font-weight: 600; } .node p { min-width: 110px; } .operator small { display: inline-block; margin-top: 8px; line-height: 2.1; text-align: left; }"}}%%
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 30, "padding": 13, "subGraphTitleMargin": {"top": 4, "bottom": 8}}, "themeCSS": ".node rect { rx: 16px; ry: 16px; } .cluster rect { rx: 18px; ry: 18px; } .cluster-label p { font-weight: 600; } .node p { min-width: 110px; } .operator small { display: inline-block; margin-top: 8px; font-size: 15px; line-height: 2.3; text-align: left; }"}}%%
 graph LR
-    subgraph Console["Phase Console"]
+    subgraph Phase["Phase"]
         AppX["<b>Application X</b><br/><small>API_TOKEN<br/>SECRET_KEY</small>"]
         AppY["<b>Application Y</b><br/><small>STRIPE_SECRET<br/>GITHUB_PAT</small>"]
     end
 
     subgraph Cluster["Kubernetes cluster"]
-        Operator["<b>Phase Kubernetes<br/>Operator</b><br/><small>1. Watches PhaseSecrets<br/>2. Fetches and decrypts<br/>3. Writes Secrets<br/>4. Can restart Deployments</small>"]
+        Operator["<b>Phase Kubernetes<br/>Operator</b><br/><small>1. Fetch and map secrets<br/>2. Sync secrets<br/>3. Redeploy pods</small>"]
 
         %% The namespace declared last is drawn on top, so X comes second here
         subgraph NsY["Namespace Y"]
             direction LR
-            PhaseSecretY["<b>PhaseSecret</b><br/><small>+ service token</small>"] -.-> SecretY["<b>Secret</b><br/><small>STRIPE_SECRET<br/>GITHUB_PAT</small>"] --> DeploymentY["<b>Deployment</b><br/><small>Pods</small>"]
+            PhaseSecretY["<b>PhaseSecret</b>"] -.-> SecretY["<b>Secret</b><br/><small>STRIPE_SECRET<br/>GITHUB_PAT</small>"] --> DeploymentY["<b>Deployment</b><br/><small>Pods</small>"]
         end
 
         subgraph NsX["Namespace X"]
             direction LR
-            PhaseSecretX["<b>PhaseSecret</b><br/><small>+ service token</small>"] -.-> SecretX["<b>Secret</b><br/><small>API_TOKEN<br/>SECRET_KEY</small>"] --> DeploymentX["<b>Deployment</b><br/><small>Pods</small>"]
+            PhaseSecretX["<b>PhaseSecret</b>"] -.-> SecretX["<b>Secret</b><br/><small>API_TOKEN<br/>SECRET_KEY</small>"] --> DeploymentX["<b>Deployment</b><br/><small>Pods</small>"]
         end
     end
 
@@ -51,7 +51,7 @@ graph LR
 
     classDef appX fill:#ffa629,stroke:#ffa629,color:#1e1e1e
     classDef appY fill:#34d399,stroke:#34d399,color:#1e1e1e
-    classDef operator fill:#9747ff,stroke:#9747ff,color:#fff
+    classDef operator fill:#0e7490,stroke:#0e7490,color:#fff
     classDef phaseSecret fill:#bde3ff,stroke:#bde3ff,color:#1e1e1e
     classDef deployment fill:#38bdf8,stroke:#38bdf8,color:#1e1e1e
 
@@ -61,7 +61,7 @@ graph LR
     class PhaseSecretX,PhaseSecretY phaseSecret
     class DeploymentX,DeploymentY deployment
 
-    style Console fill:transparent,stroke:#757575,stroke-dasharray:6 4
+    style Phase fill:transparent,stroke:#757575,stroke-dasharray:6 4
     style Cluster fill:transparent,stroke:#757575,stroke-dasharray:6 4
     style NsX fill:#b3b3b31f,stroke:#b3b3b3
     style NsY fill:#b3b3b31f,stroke:#b3b3b3
