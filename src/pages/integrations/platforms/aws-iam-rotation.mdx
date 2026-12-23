@@ -86,7 +86,7 @@ Open an Environment, click **New Secret** > **Rotating Secret**, and pick **AWS 
 
 #### If the user already has access keys
 
-AWS allows two access keys per user, and Phase needs both to rotate without downtime: one for the new key, and one for the key it replaces. When you click **Create and mint** for a user that already has keys, Phase shows them with when each was last used:
+AWS allows two access keys per user, and Phase needs both to rotate without downtime: one for the new key, and one for the key it replaces. When you click **Create** for a user that already has keys, Phase shows them with when each was last used:
 
 - **One key**: it keeps working until the first rotation. Phase deletes it then, so move your apps to the new secrets before that.
 - **Two keys**: choose one for Phase to delete now. The other keeps working until the first rotation.
@@ -97,7 +97,7 @@ AWS can't restore a deleted key, and can take a few hours to report that a key w
 
 Enter:
 
-- **New user name**, and optionally a **Path**.
+- **Username**, and optionally a **Path**.
 - **Managed policy ARNs**, an **Inline policy** and **Groups**, for what the user can do. For SES SMTP, the inline policy defaults to allowing `ses:SendRawEmail`.
 - **Permissions boundary ARN** (optional), to cap what the user can do whatever its policies say.
 
@@ -118,7 +118,7 @@ Each IAM user can have only one Rotating Secret, across AWS IAM and SES SMTP. Wh
 - **smtp_password**: the SMTP password made from the secret access key.
 - **smtp_host**: the SES SMTP endpoint for the region, such as `email-smtp.eu-central-1.amazonaws.com`. Use port 587 with STARTTLS, or 465 with TLS.
 
-Click **Create and mint**. Phase creates the first access key and the values appear under the names you chose.
+Click **Create**. Phase creates the first access key and the values appear under the names you chose.
 
 ## Operational notes
 
