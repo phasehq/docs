@@ -52,7 +52,7 @@ Responses for a single role (GET, POST and PUT) include the full permissions obj
     App-level permissions. Keys are resource class names, values are arrays of allowed actions. See [Roles & Permissions](/access-control/roles) for the full list.
   </Property>
   <Property name="agentPermissions" type="object">
-    Agent-level permissions, which act within the Agents and Workflows a member is assigned to. Keys are `AgentWorkflows`, `AgentMemberships`, `AgentTokens` and `AgentSessions`, values are arrays of allowed actions. The organisation-level Agent classes `Agents`, `AgentConnections` and `AgentRequests` go under `permissions`. Optional on custom roles: a custom role created without it has no `agentPermissions` and grants nothing within Agents. An update that leaves it out keeps the stored map. See [Permissions for Agents](/access-control/roles#permissions-for-agents).
+    Agent-level permissions, which act within the Agents and Workflows a member is assigned to. Keys are `AgentWorkflows`, `AgentMemberships`, `AgentTokens` and `AgentRuntime`, values are arrays of allowed actions. The only action of `AgentRuntime` is `create`. The organisation-level Agent classes `Agents`, `AgentConnections` and `AgentRequests` go under `permissions`. Optional on custom roles: a custom role created without it has no `agentPermissions` and grants nothing within Agents. An update that leaves it out keeps the stored map. See [Permissions for Agents](/access-control/roles#permissions-for-agents).
   </Property>
   <Property name="globalAccess" type="boolean">
     Read-only. Returned for the built-in roles: `true` for `Owner` and `Admin`, `false` for the others. Custom roles never have global access. A custom role returns `globalAccess: false` if its permissions were last saved in the Phase Console, and has no `globalAccess` key if they were last saved through this API. Cannot be set on custom roles — POST and PUT reject requests that include `global_access` (or `globalAccess`) under `permissions`.
@@ -72,7 +72,7 @@ POST and PUT return `400 Bad Request` with `{"error": "<message>"}` when the `pe
 - `Unknown top-level keys: <keys>. Allowed keys: permissions, app_permissions, agent_permissions.`
 - `Missing required keys: <keys>. Required keys: permissions, app_permissions.`
 - `<key> must be a JSON object.`, where `<key>` is `permissions`, `app_permissions` or `agent_permissions`.
-- `'<resource>' is an agent permission class; set it under agent_permissions.`, for `AgentWorkflows`, `AgentMemberships`, `AgentTokens` or `AgentSessions` placed under `permissions`.
+- `'<resource>' is an agent permission class; set it under agent_permissions.`, for `AgentWorkflows`, `AgentMemberships`, `AgentTokens` or `AgentRuntime` placed under `permissions`.
 - `Unknown <scope> permission class: '<resource>'. Valid classes: <classes>.`, where `<scope>` is `org`, `app` or `agent`.
 - `Unknown action '<action>' for <scope> permission class '<resource>'. Valid actions: <actions>.`
 - `Actions for '<resource>' must be an array.`
@@ -232,7 +232,7 @@ POST and PUT return `400 Bad Request` with `{"error": "<message>"}` when the `pe
                 "AgentWorkflows": ["create", "read", "update", "delete"],
                 "AgentMemberships": [],
                 "AgentTokens": ["create", "read", "delete"],
-                "AgentSessions": ["create", "read", "delete"]
+                "AgentRuntime": ["create"]
             },
             "globalAccess": false
         }

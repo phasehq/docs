@@ -89,7 +89,7 @@ Save this token securely - it's required for API authentication.
 
 An Agent token signs the Phase CLI in as an [Agent](/console/agents) and one of its Workflows, for use with [Phase AI](/cli/ai). It starts with `pss_agent:v1:`.
 
-Each Agent token is tied to one Workflow. It can call only the Phase AI endpoints for that Workflow, which the Phase CLI uses to load its Connections and context, report its events and file requests. It can also use the secrets of the Apps whose [Connections](/console/agents/connections) are granted to that Workflow. Agent tokens cannot be used offline. All the tokens of one Agent share one API rate limit.
+Each Agent token is tied to one Workflow. It can call only the Phase AI endpoints for that Workflow, which the Phase CLI uses to load its Connections and context, report its events and file requests. It can also use the secrets of the Apps whose [Connections](/console/agents/connections) are granted to that Workflow. Agent tokens cannot be used offline. Calls to App secrets count against one API rate limit that all the tokens of an Agent share.
 
 You can get an Agent token in two ways:
 
@@ -116,11 +116,11 @@ Viewing the list needs `AgentTokens:read`. Revoking a token needs `AgentTokens:d
 
 4. Copy the token, then click **Done**. It is shown only once, and the dialog stays open until you copy it. Paste it only into the Phase CLI prompt, never into an AI chat. The dialog also shows the commands to sign the CLI in and to install the Phase skill for the Agent's harness.
 
-Generating a token needs `AgentTokens:create` and access to the Workflow. The token then works only while you also hold `AgentSessions:create`.
+Generating a token needs `AgentTokens:create` and access to the Workflow. The token is made in your browser with the Agent's key, so you must hold a copy of the key, with your keyring unlocked, unless [server-side key management](/console/agents#encryption) is on for the Agent. The token then works only while you also hold `AgentRuntime:create`.
 
 ### When an Agent token stops working
 
-An Agent token works only while the member who made it can still run its Workflow: their role has `AgentSessions:create`, and they are assigned to the Workflow or are an `Owner` or `Admin`. Phase checks this each time the token is used. See [Role changes and Agent tokens](/access-control/roles#role-changes-and-agent-tokens).
+An Agent token works only while the member who made it can still run its Workflow: their role has `AgentRuntime:create`, and they are assigned to the Workflow or are an `Owner` or `Admin`. Phase checks this each time the token is used. See [Role changes and Agent tokens](/access-control/roles#role-changes-and-agent-tokens).
 
 Phase retires a token for good when:
 
