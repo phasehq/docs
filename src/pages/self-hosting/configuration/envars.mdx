@@ -1178,6 +1178,16 @@ These variables are not required if using the suggested [docker-compose template
 
     Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) and [`worker`](https://hub.docker.com/r/phasehq/backend) containers.
   </Property>
+  <Property name="AGENT_RUNTIME_RATE_LIMIT" type="string (Optional)">
+    Rate limit, for each token on its own, of the calls that the Phase CLI makes to run an [Agent](/console/agents)'s Workflow: loading its Connections and context, and reporting its events. Defaults to `240/min`. Takes the same form as `RATE_LIMIT_DEFAULT`, which limits an Agent's calls to App secrets, for all of its tokens together.
+
+    Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) container.
+  </Property>
+  <Property name="AGENT_REQUESTS_RATE_LIMIT" type="string (Optional)">
+    Rate limit, for each token on its own, of the calls that file, read and cancel an Agent's [Change Requests](/console/change-requests). Defaults to `120/min`. Takes the same form as `RATE_LIMIT_DEFAULT`.
+
+    Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) container.
+  </Property>
   <Property name="RATE_LIMIT_DEFAULT" type="string">
     Rate limit for API requests.
     Example: `100/minute`. Rate limits can be specified over a period of second, minute, hour or day. The period must be specified after the / separator using s, m, h or d, respectively. For increased clarity, extended units such as second, minute, hour, day or even abbreviations like sec, min, hr are allowed, as only the first character is relevant to identify the rate. 

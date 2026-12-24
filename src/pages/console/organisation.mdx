@@ -93,14 +93,14 @@ The **Usage** card shows what the organisation uses on its plan:
 
 - **Seats**: the seats in use. With a seat limit it reads, for example, **8 of 10 seats used**. A paid plan on Phase Cloud has no limit and reads, for example, **6 seats in use**. This count includes pending invites, which aren't billed, so it can be higher than the number of seats you pay for. One bar splits the seats by kind: members and pending invites (green), service accounts (violet) and Agents (blue), each only where they take a seat. With a limit, the legend also shows **Free**, the number of seats left. **Almost full** shows from 80% of the limit, and **Limit reached** shows when no seat is left. Click a kind in the legend to open its page. A self-hosted organisation on Free has no seat limit and shows no bar.
 - **Apps**: the number of Apps, out of 3 on Free on Phase Cloud.
-- **Agents**: on Free only, the number of Agents, out of 3.
+- **Agents**: on Free on Phase Cloud only, the number of Agents, out of 3.
 - **Plan limits**: the limits per App and per Agent, for example **Up to 3 environments per app and 3 Workflows per Agent**. A valid license lifts the limit on Environments. Enterprise has neither limit, so the row isn't shown.
 
 ![Usage card with 8 of 10 seats used by 5 members and 3 Agents, 2 seats free and Almost full](/assets/images/console/organisation/organisation-usage-license.webp)
 
-On Free, Agents have their own row and take no seat:
+On Free on Phase Cloud, Agents have their own row and take no seat:
 
-![Usage card of a self-hosted organisation on Free: 1 seat used with no seat limit, 3 of 3 Agents with Limit reached, and the plan limits](/assets/images/console/organisation/organisation-usage-free.webp)
+![Usage card of an organisation on Free on Phase Cloud: the seats in use out of 5, 3 of 3 Agents with Limit reached, and the plan limits](/assets/images/console/organisation/organisation-usage-free.webp)
 
 See [Seats and plan limits](#seats-and-plan-limits) for what takes a seat on each plan.
 
@@ -120,7 +120,7 @@ Members take the organisation's seats, and on Pro and Enterprise so do [Agents](
 | --- | --- | --- |
 | Members and pending invites | One seat each | One seat each |
 | Service accounts | One seat each | One seat each on legacy pricing, none on current pricing |
-| Agents | No seat. At most 3 Agents. | One seat each |
+| Agents | No seat | One seat each |
 
 How many seats there are depends on the plan and where Phase runs:
 
@@ -129,13 +129,13 @@ How many seats there are depends on the plan and where Phase runs:
 - **Pro and Enterprise on Phase Cloud**: no seat limit. The subscription is billed per seat: each member and each Agent, and each service account on legacy pricing. An Agent costs the same as a member. Pending invites aren't billed. When you add or remove a member or an Agent, the subscription's seat count is updated at once, and the prorated difference is invoiced straight away.
 - **Pro and Enterprise, self-hosted with a license**: the license's seats. Members, pending invites and Agents must fit in them, and service accounts too on legacy pricing.
 
-Disabling an Agent doesn't free its seat, or on Free its place among the 3 Agents. Deleting the Agent does.
+Disabling an Agent doesn't free its seat, or its place among the 3 Agents on Free on Phase Cloud. Deleting the Agent does.
 
 Other limits per plan:
 
 | Limit | Free | Pro | Enterprise |
 | --- | --- | --- | --- |
-| Agents | 3 | No limit beyond seats | No limit beyond seats |
+| Agents | 3 on Phase Cloud, no limit self-hosted | No limit beyond seats | No limit beyond seats |
 | Workflows per Agent | 3 | 10 | No limit |
 | Environments per App | 3 | 10 | No limit |
 | Apps | 3 on Phase Cloud, no limit self-hosted | No limit | No limit |
@@ -153,11 +153,11 @@ A valid license lifts the limits on Apps and Environments.
 
 **Adding an Agent:**
 
-- On Free, when the organisation has 3 Agents, **Create Agent** offers an upgrade instead.
+- On Free on Phase Cloud, when the organisation has 3 Agents, **Create Agent** offers an upgrade instead.
 - On Pro and Enterprise, the create dialog says that each Agent takes a seat and, with a license, how many seats are in use.
 - With a license whose seats are all in use, **Create Agent** opens **No free seat for an Agent**, which explains how to free a seat.
 
-Phase checks the limit wherever an Agent is created, including from a [CLI login](/access-control/authentication/cli-login). When no seat is free, the error reads, for example, "There is no free seat for another Agent: on the Enterprise plan each Agent takes a seat, like a member." On Free, it reads "The Free plan is limited to 3 Agents."
+Phase checks the limit wherever an Agent is created, including from a [CLI login](/access-control/authentication/cli-login). When no seat is free, the error reads, for example, "There is no free seat for another Agent: on the Enterprise plan each Agent takes a seat, like a member." On Free on Phase Cloud, it reads "The Free plan is limited to 3 Agents."
 
 ## Transfer Ownership
 
