@@ -25,7 +25,7 @@ A Workflow is one job an Agent does, such as reviewing pull requests in one repo
 
 **Default** is an ordinary Workflow. You can rename it, or delete it once the Agent has another Workflow.
 
-To see an Agent's Workflows, go to **AI Agents** → **Agents**, select the Agent, and open the **Workflows** tab. Each Workflow shows as a card with its name, the first 8 characters of its ID (click them to copy the full ID), its pending Change Requests, its Connections and its context. **Add Connection**, **Edit** and **Delete** show at the top of a card when you point at it, and a grant row's buttons when you point at the row. On a touch screen they always show.
+To see an Agent's Workflows, go to **AI Agents** → **Agents**, select the Agent, and open the **Workflows** tab. Each Workflow shows as a card with its name, the first 8 characters of its ID (click them to copy the full ID), its pending Change Requests, its Connections and its context. **Add Connection**, **Edit** and **Delete** show at the top of a card when you point at it, and **Manage** on a Connection's row when you point at the row. On a touch screen they always show.
 
 ![The Workflows tab of Claude Code, with the Backend Workflow's card showing Add Connection, Edit and Delete, its pending Change Requests, its Connections and its context](/assets/images/console/agents/workflows-tab.webp)
 
@@ -101,15 +101,16 @@ A Workflow with no grants reads "No Connections granted. This Workflow cannot us
 
 1. On the Workflow's card, click **Add Connection**. It is greyed out when no Connection is left to grant.
 2. Under **Connection**, choose the Connection. The list shows the active Connections the Workflow does not have yet. App secrets Connections whose App was deleted, or whose App you cannot access, are left out.
-3. Under **Access ends**, choose **Until revoked**, **1 hour**, **8 hours**, **24 hours**, **7 days** or **Custom date and time**. The fixed choices count from when you click **Grant access**.
-4. Click **Grant access**.
+3. Under **Access ends**, choose **Until revoked**, **1 hour**, **8 hours**, **24 hours**, **7 days** or **Custom date and time**. The fixed choices count from when you click **Add Connection**. A custom end can be at most 30 days away: for longer access, choose **Until revoked**.
+4. Click **Add Connection**.
 
-![The Grant Connection dialog with the GitHub Connection chosen and Access ends set to 7 days](/assets/images/console/agents/grant-connection-dialog.webp)
+![The Add Connection dialog with the GitHub Connection chosen and Access ends set to 7 days](/assets/images/console/agents/add-connection-dialog.webp)
 
 - A Workflow holds each Connection once.
 - Two custom HTTP Connections on one Workflow cannot set the same environment variable. Rename the variable on one of them, or remove the other from the Workflow first.
 - A Connection that waits for its setup request cannot be granted.
 - A grant's end also limits how long AWS Assume Role keys last. See [Connections](/console/agents/connections).
+- For an App secrets Connection to an end-to-end encrypted App, your browser encrypts the keys of its Environments to the Agent, so your keyring must be unlocked. When [server-side key management](/console/agents#encryption) is on for the Agent, the dialog says that Phase's servers can read the App's secrets through it.
 
 Granting, revoking and changing when access ends need `AgentWorkflows:update` on the Workflow and `AgentConnections:read`. Granting a packaged service Connection, or changing when its access ends, also needs `IntegrationCredentials:read`. For an App secrets Connection, granting or changing when access ends also needs access to the App and every Environment it covers, and the App's **Secrets** permission to read and for each other kind of call the grant lets through. The Developer role has no access to Connections by default, so a Developer's cards read "Connection metadata is restricted for your role."
 
@@ -117,31 +118,35 @@ Granting, revoking and changing when access ends need `AgentWorkflows:update` on
 
 Each grant shows as a row on the Workflow's card, with:
 
-- the Connection's name, which opens the Connections page, and when access ends if it is time-limited
-- what the Connection uses: the integration credential and its provider, **Sealed secret** for a custom HTTP Connection, or the App and its Environments for an App secrets Connection
+- the Connection's name, which opens the Connections page. Under it, when access ends, for example **Ends in 3 hours**, and any [temporary allows](#temporary-allows).
+- what the Connection uses: the credential and its provider, **Sealed secret** for a custom HTTP Connection, or the App and its Environments for an App secrets Connection
 - the Connection's state
-- **Expiry**, to change when access ends, and **Revoke**, which removes the Connection from this Workflow
+- **Manage**, which opens [everything you can do with the grant](#manage-access)
 
-To change when access ends:
+### Manage access
 
-1. Point at the grant and click **Expiry**.
-2. Under **Access ends**, choose a new end. **Until revoked** removes the end.
-3. Click **Save**.
+One dialog holds everything about a Workflow's access to a Connection. Open it in either place:
 
-To revoke a grant:
+- on the Workflow's card, point at the Connection and click **Manage**
+- on **AI Agents** → **Overview**, click the line between the Workflow and the Connection
 
-1. Point at the grant and click **Revoke**.
-2. In **Revoke Workflow grant**, click **Revoke**. The Workflow loses access to the Connection at once.
+![The Manage access to GitHub dialog, with Access ends, two temporary allows with when each ends, and Revoke access](/assets/images/console/agents/manage-access-dialog.webp)
 
-When a grant reaches its end, the Workflow loses the Connection. A Connection whose grant ran out in the last 30 days, and that the Workflow was not granted again, is listed after **Access ended:** at the bottom of the card while the Connection is active. Expand the list and click **Grant again** to open **Grant Connection** with that Connection chosen. **Grant again** is not shown for a Connection that can no longer be granted.
+- **Access ends**: choose a new end and click **Save**. **Until revoked** removes the end. A custom end can be at most 30 days away.
+- **Temporary allows**: shown when the grant has any. To end one early, click its **Remove** button, then **Remove** again to confirm.
+- **Revoke access**: click **Revoke**, then **Confirm revoke**. The Workflow loses access to the Connection at once.
+
+When you can't change when access ends, the dialog says why, for example that the Connection covers an Environment you can't access. If you can't update the Workflow, a grant with temporary allows shows **Details** in place of **Manage**, and the dialog only shows what is in force.
+
+When a grant reaches its end, the Workflow loses the Connection. A Connection whose grant ran out in the last 30 days, and that the Workflow was not granted again, is listed after **Access ended:** at the bottom of the card while the Connection is active. Expand the list and click **Add again** to open **Add Connection** with that Connection chosen. **Add again** is not shown for a Connection that can no longer be granted.
 
 ### Temporary allows
 
-A grant row can show **Temporary allows (N)**, or for an App secrets Connection a label such as **Write access until 1 Dec 2026, 14:00**. These are allows approved from this Workflow's Change Requests. Each one lets through calls that an Ask rule would refuse, for this Workflow only, until it ends. They never override a Block. Click the label to see them. To end one early, click its trash button, then **Remove** to confirm. See [Access rules](/console/agents/access-rules).
+A grant row can show how many temporary allows it has, such as **2 temporary allows**, or for an App secrets Connection what they give, such as **Write access until 1 Dec 2026, 14:00**. These are allows approved from this Workflow's Change Requests. Each one lets through calls that an Ask rule would refuse, for this Workflow only, until it ends. They never override a Block. Click [**Manage**](#manage-access) to see them or end one early. See [Access rules](/console/agents/access-rules#temporary-allows).
 
 ## Context
 
-Context is notes the Agent reads for a Workflow, written in Markdown: which repository to work in, how your team names things, which environment to deploy to. It can hold up to 16,384 characters.
+Context is notes the Agent reads for a Workflow, written in Markdown: which repository to work in, how your team names things, which environment to deploy to. It can hold up to 16,384 characters. Phase refuses invisible Unicode tag characters and text direction characters in it, which can hide text from the members who read it.
 
 Anyone who can see the Workflow can read its context on the card. The Console shows it as Markdown without raw HTML: links show as text with their address, and images are replaced by a placeholder. Long context starts folded, with **Show all**. The card shows when it was last changed and by whom.
 
@@ -190,6 +195,8 @@ Members are assigned to any Agent or Workflow they create. Every member who can 
 
 You can assign any organisation member whose role is not Owner or Admin, including members with a custom role. Service accounts and pending invites cannot be assigned. A member must be assigned to at least one Workflow.
 
+Assigning a member gives them a copy of the Agent's key, so you must hold the key yourself, with your keyring unlocked. A member who has not set up their account keys can't be assigned, unless server-side key management is on for the Agent. See [Encryption](/console/agents#encryption).
+
 An Owner or Admin can assign any Workflow. A member whose custom role lets them manage members can assign only the Workflows they are assigned to themselves.
 
 ### What each member can do
@@ -203,7 +210,7 @@ What a member can do on a Workflow depends on their role: `Agents`, `AgentConnec
 | Rename a Workflow or edit its context | `AgentWorkflows:update` | Yes | Yes | Yes |
 | Delete a Workflow | `AgentWorkflows:delete` | Yes | Yes | Yes |
 | Grant or revoke a Connection | `AgentWorkflows:update`, `AgentConnections:read` | Yes | Yes | No |
-| Run the Workflow, with a token or their own login | `AgentSessions:create` | Yes | Yes | Yes |
+| Run the Workflow, with a token or their own login | `AgentRuntime:create` | Yes | Yes | Yes |
 | Approve or deny the Workflow's Change Requests | `AgentRequests:update`, `AgentWorkflows:update` | Yes | Yes | No |
 | Assign, change or remove members | `Agents:update`, `AgentMemberships` | Yes | No | No |
 

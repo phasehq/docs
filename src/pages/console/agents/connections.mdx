@@ -19,9 +19,9 @@ A Connection gives an Agent's Workflows access to something outside the Agent: a
 
 | Kind | What a Workflow gets | Where the secret comes from |
 | --- | --- | --- |
-| Packaged service | One of nine services that Phase knows: AWS, Cloudflare, GitHub, GitLab, PostgreSQL, Railway, Render, Supabase and Vercel. Phase sets where the credential goes and the environment variables the Agent sees. The hosts are the service's own, or come from the credential. | An [integration credential](/console/integrations). |
+| Packaged service | One of nine services that Phase knows: AWS, Cloudflare, GitHub, GitLab, PostgreSQL, Railway, Render, Supabase and Vercel. Phase sets where the credential goes and the environment variables the Agent sees. The hosts are the service's own, or come from the credential. | A [credential saved for Agent Connections](#credentials). |
 | Custom HTTP | Any HTTP API. You set the hosts and where the secret goes, by hand or from a provider preset. | A secret you enter. It is encrypted in your browser. |
-| App secrets | The secrets of one Phase App, in the Environments you choose. | The App. It needs server-side encryption (SSE). |
+| App secrets | The secrets of one Phase App, in the Environments you choose. | The App. |
 
 One Connection can be granted to many Workflows, on one Agent or on several. Every Workflow granted a Connection is held to the same [access rules](/console/agents/access-rules).
 
@@ -45,7 +45,7 @@ Click a row to see its details:
 
 | Kind | Details |
 | --- | --- |
-| Packaged service | **Credentials**: the integration credential and its provider. If you can read integration credentials, the name links to it on **Integrations**. **Hosts**: the hosts the credential is sent to, labelled **Built in** (the service's own hosts), **Configured endpoint** (taken from the credential), or on AWS **Custom host override** or **Approved override**. |
+| Packaged service | **Credentials**: the credential and its provider. If you can read integration credentials, the name links to it on **Integrations**. **Hosts**: the hosts the credential is sent to, labelled **Built in** (the service's own hosts), **Configured endpoint** (taken from the credential), or on AWS **Custom host override** or **Approved override**. |
 | Custom HTTP | **Hosts**. **Secret goes in**: where the proxy puts each secret, and **Plain HTTP allowed** if it is on. **Secret**: **Sealed secret** with the secret type, and when and by whom the value was last changed. |
 | App secrets | **App**, linked to the App, and **Environments**. Names you cannot access are withheld: you see **An app you can't access**, or a count of Environments you can't access. |
 
@@ -63,8 +63,8 @@ To create a packaged service Connection:
 
    ![The open Service list in the Create Connection dialog, scrolled to its end: Railway, Render, Supabase and Vercel, then Custom HTTP and App secrets](/assets/images/console/agents/create-connection-service-list.webp)
 
-4. Under **Third-party credentials**, choose a credential. Only credentials the service can use are listed, each with its provider.
-   - To add a credential here, choose **Add integration**. The Integrations form for that provider opens with a name filled in. When you save it, the new credential is selected. You need `IntegrationCredentials:create` to see this option. For GitHub, the form opens on **Access Token**. **OAuth** leaves the page, so the credential it adds is not selected here: to use OAuth, add the credential on [Integrations](/console/integrations) first.
+4. Under **Third-party credentials**, choose a credential. Only [credentials saved for Agent Connections](#credentials) that the service can use are listed, each with its provider.
+   - To add a credential here, choose **Add integration**. The form for that provider opens with a name filled in. When you save it, the new credential is selected. You need `IntegrationCredentials:create` to see this option. For GitHub, the form opens on **Access Token**. **OAuth** takes you to GitHub and back to the **Connections** page, where you click **Create Connection** again and choose the new credential.
 5. Click **Create Connection**.
 
 ![The Create Connection dialog for a Connection named GitHub releases, with Service GitHub, the credential GitHub (GitHub) chosen, and the note that the host comes from the chosen credential](/assets/images/console/agents/create-connection-github.webp)
@@ -73,7 +73,7 @@ A new packaged service Connection allows every call until you add [access rules]
 
 The table shows what each service takes and covers. The Agent gets placeholders in the variables listed, never the live value.
 
-| Service | Integration credential | Hosts | Variables with placeholders |
+| Service | Credential | Hosts | Variables with placeholders |
 | --- | --- | --- | --- |
 | Amazon Web Services | **AWS** (access keys) or **AWS Assume Role** | `*.amazonaws.com` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`. `AWS_REGION` and `AWS_DEFAULT_REGION` hold the credential's region when the Workflow has one AWS Connection. |
 | Cloudflare | **Cloudflare** (account ID and access token) | `api.cloudflare.com:443/client/v4/*` | `CLOUDFLARE_API_TOKEN`. `CLOUDFLARE_ACCOUNT_ID` holds the real account ID. |
@@ -92,7 +92,7 @@ Cloudflare, Railway, Render, Supabase and Vercel have fixed hosts: there is noth
 An AWS Connection takes either kind of AWS credential:
 
 - **AWS**: an access key ID, a secret access key and a region.
-- **AWS Assume Role**: a role ARN, a region and an optional external ID.
+- **AWS Assume Role**: a role ARN and a region, with the [External ID](/console/integrations#aws-external-id) that Phase makes for it.
 
 **Add integration** in the dialog opens the AWS form on **Access Keys**. To add an Assume Role credential instead, choose **Assume Role** there.
 
@@ -121,13 +121,13 @@ The member who added the hosts sees **Waiting for another authorized member to a
 
 ### PostgreSQL
 
-A PostgreSQL Connection uses a **PostgreSQL** integration credential: a username, a password and a host are required, and a port and a database are optional. Without a port, the Connection uses `5432`.
+A PostgreSQL Connection uses a **PostgreSQL** credential: a username, a password and a host are required, and a port and a database are optional. Without a port, the Connection uses `5432`.
 
 The Connection covers exactly the credential's host and port, shown as **Configured endpoint**. The proxy logs in to the database as the credential's user, and the Agent gets a placeholder password. PostgreSQL Connections take no access rules and have no secret guard, so give the credential a database user with only the rights the Agent needs.
 
 ### GitHub
 
-A GitHub Connection uses the token of a **GitHub** integration credential, an OAuth token or an access token. It covers `api.github.com:443`. If the credential names the API of a GitHub Enterprise Server, the Connection covers that server's API instead. The dialog says that the host comes from the credential, so there is nothing to set.
+A GitHub Connection uses the token of a **GitHub** credential, an OAuth token or an access token. It covers `api.github.com:443`. If the credential names the API of a GitHub Enterprise Server, the Connection covers that server's API instead. The dialog says that the host comes from the credential, so there is nothing to set.
 
 To be used by a Connection, the credential's API URL must use `https`. Its path must be empty, or end in `/api/v3` with at most one path segment before it, such as `https://example.com/github/api/v3`.
 
@@ -135,13 +135,13 @@ The proxy sends the token in the `Authorization` header. GitHub's GraphQL calls 
 
 ### GitLab
 
-A GitLab Connection uses the host and token of a **GitLab** integration credential. It covers the API below `/api/` on that host, such as `gitlab.com:443/api/*`. The GitLab host must use `https`, with at most one path segment, such as `https://example.com/gitlab`.
+A GitLab Connection uses the host and token of a **GitLab** credential. It covers the API below `/api/` on that host, such as `gitlab.com:443/api/*`. The GitLab host must use `https`, with at most one path segment, such as `https://example.com/gitlab`.
 
 The proxy sends the token in the `PRIVATE-TOKEN` header. As on GitHub, GraphQL calls count as **create**.
 
 ## Custom HTTP Connections
 
-A custom HTTP Connection works with any HTTP API. It needs no integration credential. To create one:
+A custom HTTP Connection works with any HTTP API. It needs no saved credential. To create one:
 
 1. Go to **AI Agents** → **Connections** and click **Create Connection**.
 2. Under **Service**, choose **Custom HTTP**.
@@ -221,15 +221,11 @@ The Agent sends the placeholder, or nothing, and the Phase proxy puts the real s
 
 ## App secrets Connections
 
-<Note>
-  An App secrets Connection needs an App with [server-side encryption](/console/apps#enabling-sse) enabled. Each chosen Environment needs a server-side key.
-</Note>
-
-To create an App secrets Connection:
+An App secrets Connection works with any Phase App, end-to-end encrypted or with [server-side encryption](/console/apps#encryption). To create one:
 
 1. Go to **AI Agents** → **Connections** and click **Create Connection**.
 2. Under **Service**, choose **App secrets**.
-3. Under **App**, choose the App. Only Apps you can access are listed. Apps without server-side encryption are greyed out and marked **No server-side encryption**.
+3. Under **App**, choose the App. Only Apps you can access are listed.
 4. Under **Environments**, tick the Environments the Connection covers: at least 1 and at most 20. None are ticked at first. A production Environment shows a warning when you tick it.
 5. Check the **Connection name**. It is the App's name followed by "secrets" until you type your own.
 6. Click **Create Connection**.
@@ -241,16 +237,16 @@ You can create the Connection only if you can access the App and every chosen En
 Workflows granted the Connection can read the secrets of its Environments. Create, update and delete calls ask until you change the [access rules](/console/agents/access-rules): the Agent files a Change Request, and a member approves or denies it on the [Change Requests](/console/change-requests) page.
 
 <Warning>
-  Unlike other Connections, an App secrets Connection gives out real values. The Console serves the secrets to the Agent's token directly, not through the proxy. Anyone who can create a token for the Agent can read these secrets with it.
+  Unlike other Connections, an App secrets Connection gives the Agent real values: the Phase CLI fetches the secrets with the Agent's token and decrypts them on the machine. Anyone who can create a token for the Agent can read these secrets with it.
 </Warning>
 
 How an Agent reads and writes the App's secrets is described in [Phase AI](/cli/ai#app-secrets).
 
 ## How secrets are stored
 
-- **Packaged service**: the Connection stores no secret of its own. It points at an integration credential, whose secret values cannot be read back in the Console. When someone runs a granted Workflow, the Console releases the credential's values to the Phase proxy on their machine, which adds them to the Agent's requests.
-- **Custom HTTP**: your browser makes a key pair for the Connection and encrypts the secret with it before anything is sent. The secret is bound to the hosts and ports it may be sent to. The Console keeps a copy of the Connection's key, encrypted to the server's own key, so it can check the value and release it to granted Workflows. Granting the Connection to an Agent's Workflow gives that Agent its own encrypted copy of the key. The copy is removed when the Agent has no grant of the Connection left. Nobody can read the secret back: the row shows only **Sealed secret**, and when and by whom the value was last changed.
-- **App secrets**: the Connection stores no secret. The Console serves the App's secret values to the Agent's token, as the grant and the access rules allow.
+- **Packaged service**: the Connection stores no secret of its own. It points at a saved credential, whose secret values cannot be read back in the Console. When someone runs a granted Workflow, the Console releases the credential's values to the Phase proxy on their machine, which adds them to the Agent's requests.
+- **Custom HTTP**: your browser makes a key pair for the Connection and encrypts the secret with it before anything is sent. The secret is bound to the hosts and ports it may be sent to. The Console keeps a copy of the Connection's key, encrypted to the server's own key, so it can check the value and release it to granted Workflows. Granting the Connection to an Agent's Workflow gives that Agent its own encrypted copy of the key. With an Agent token, the Console hands the secret over still encrypted, and the proxy opens it with the Agent's key. The copy is removed when the Agent has no grant of the Connection left. Nobody can read the secret back: the row shows only **Sealed secret**, and when and by whom the value was last changed.
+- **App secrets**: the Connection stores no secret. Granting it gives the Agent its own copy of each Environment's key, encrypted to the [Agent's key](/console/agents#encryption). The Console sends the App's secrets encrypted, as the grant and the access rules allow, and the Phase CLI decrypts them on the machine. For an end-to-end encrypted App, the browser of the member who grants the access makes the copies, and Phase's servers cannot read the secrets, unless server-side key management is on for the Agent. For an App with server-side encryption, the server makes them. When no grant of the Agent covers the Environment any more, its calls are refused at once, and the copy is removed.
 
 ## Edit a Connection
 
@@ -299,6 +295,8 @@ The secrets of a Connection are stored together and cannot be read back. To chan
 1. Change the **Connection name**, or tick and untick **Environments**. A Connection covers 1 to 20 Environments.
 2. Click **Save Connection**.
 
+When you add an Environment of an end-to-end encrypted App, your browser encrypts its key to each Agent that uses the Connection. If one of those Agents uses the Connection only in Workflows you are not assigned to, an Owner or Admin has to add the Environment. When server-side key management is on for one of them, the dialog says that Phase's servers can read the App's secrets through it.
+
 Workflows granted the Connection reach only the new Environments, from their next call. Environments scheduled for deletion stay covered and count towards the 20. An Environment scheduled for deletion comes back to the Connection if it is restored.
 
 **Edit** is not shown when you cannot access the App or one of the Connection's Environments. When the App is deleted, the Connection gives no access and can only be deleted.
@@ -320,11 +318,19 @@ A Workflow can use a Connection only after a member grants it to the Workflow, f
   A deleted Connection cannot be restored. Deleting it revokes every grant of it at once, and cancels the pending Agent requests about it. For a custom HTTP Connection, the secret and every copy of its key are discarded.
 </Warning>
 
-Nothing blocks deleting a Connection: Workflows that use it lose it. The integration credential behind a packaged service Connection is not deleted. The deletion is recorded in the organisation's audit log.
+Nothing blocks deleting a Connection: Workflows that use it lose it. The credential behind a packaged service Connection is not deleted. The deletion is recorded in the organisation's audit log.
 
-## Integration credentials
+## Credentials
 
-Packaged service Connections use the credentials on the [Integrations](/console/integrations) page. One credential can serve syncs and Connections at once. A credential cannot be deleted while a Connection uses it, and editing where a PostgreSQL, GitHub or GitLab credential points moves its Connections. See [Integrations](/console/integrations).
+Packaged service Connections use credentials that are saved for Agent Connections only. Syncs, Log Streams, Dynamic Secrets and Rotating Secrets cannot use them, and a Connection cannot use a credential that was added on the **Integrations** page.
+
+You add one with **Add integration** when you create or edit a Connection, or when you answer an Agent's [setup request](#setup-requests). One credential can serve several Connections.
+
+<Warning>
+  Anyone who runs a Workflow with the Connection can obtain its credential. Add a credential made for the Agent, with only the rights it needs, and not one you use elsewhere.
+</Warning>
+
+The [Integrations](/console/integrations#agent-connections) page lists these credentials with the tag **Agent Connection** and the Agents that use each one. Change or delete them there. A credential cannot be deleted while a Connection uses it, and editing where a PostgreSQL, GitHub or GitLab credential points moves its Connections.
 
 ## Setup requests
 

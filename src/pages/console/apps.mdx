@@ -121,9 +121,7 @@ To see the list, your role for the App needs read access to **Service Accounts**
 
 The list can name Agents that you can't open. Unless you are an Owner or Admin, you can open only the Agents you are assigned to, and the others show **Agent not found**.
 
-<Note>
-Agents can use an App's secrets only if [SSE](#encryption) is enabled for the App. Without it, the tab shows "Agent access needs server-side encryption. Enable it in the app's settings."
-</Note>
+An Agent can use the secrets of any App. For an end-to-end encrypted App, the Agent gets a copy of each Environment's key, encrypted to the Agent, when a member grants the access. See [How secrets are stored](/console/agents/connections#how-secrets-are-stored).
 
 ## Syncing
 
@@ -205,8 +203,8 @@ This screen shows you metadata for the App and allows you to perform administrat
 ### Encryption
 
 Phase Apps are secured with end-to-end encryption (E2EE) by default. This means only users who are granted access to the App and its Environments can decrypt the secrets that are stored within it.
-However, to use certain features of Phase such as third-party integrations, the [public REST API](/public-api) or [Agent](/console/agents) access to the App's secrets, you will need to enable server-side encryption (SSE).
-Enabling SSE will store a copy of each Environment's root key on the server, encrypted with the server's encryption key. This allows the server to decrypt secrets for syncing with third parties or to make them available over the API, including to Agents.
+However, to use certain features of Phase such as third-party integrations or the [public REST API](/public-api), you will need to enable server-side encryption (SSE).
+Enabling SSE will store a copy of each Environment's root key on the server, encrypted with the server's encryption key. This allows the server to decrypt secrets for syncing with third parties or to make them available over the API.
 
 ### Enabling SSE
 

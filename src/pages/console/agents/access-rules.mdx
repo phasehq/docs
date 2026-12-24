@@ -156,10 +156,6 @@ You edit the rules in the same dialog. It has no HTTP rules, and each row descri
 - When several of a Workflow's App secrets Connections cover the same Environment, a call is allowed if any of them allows it. If none allows it, the call asks if any of them asks. Otherwise it is blocked.
 - A Connection covers at most 20 Environments.
 
-<Note>
-  An App secrets Connection needs an App with [server-side encryption](/console/apps#enabling-sse) enabled.
-</Note>
-
 <Warning>
   Allowing **Read** lets the Agent read secret values. Anyone who can create a token for this Agent can read these secrets with it.
 </Warning>
@@ -180,7 +176,7 @@ Approving an Agent's request for **Read and write** access to an App's secrets a
 
 ### How long an allow lasts
 
-The Agent can ask for 5 minutes up to your organisation's maximum, 24 hours by default. A request that names no duration asks for 1 hour by default. When you approve, you choose how long the allow lasts. Your organisation's maximum for an allow applies, 24 hours by default, and the review shows it.
+The Agent can ask for 5 minutes up to 30 days. A request that names no duration asks for 1 hour. When you approve, you choose how long the allow lasts, also from 5 minutes to 30 days.
 
 ### Approve a temporary allow
 
@@ -189,10 +185,10 @@ The Agent asks for an allow with an **Access change** Change Request, titled for
 ### See or end temporary allows
 
 1. Go to **AI Agents** → **Agents**, select the Agent, and open the **Workflows** tab.
-2. In the Workflow, hover over the Connection's row and click **Temporary allows (N)**. The button shows only while the Workflow has a temporary allow on that Connection. On an App secrets Connection whose allows end together, the button shows when they end, for example **Write access until 1 Dec 2026, 14:00**.
-3. The dialog lists each allow and when it ends. To end one now, click its **Remove** button, then **Remove** again to confirm.
+2. In the Workflow, the Connection's row says how many temporary allows it has, for example **2 temporary allows**. On an App secrets Connection whose allows end together, it says when they end, for example **Write access until 1 Dec 2026, 14:00**. Hover over the row and click **Manage**.
+3. **Temporary allows** in the dialog lists each allow and when it ends. To end one now, click its **Remove** button, then **Remove** again to confirm.
 
-   ![The Temporary allows for GitHub dialog, with POST /repos/acme/backend/pulls ending in 7 hours and PUT /repos/acme/backend/pulls/1482/merge ending in 23 hours, each with a Remove button](/assets/images/console/agents/temporary-allows-dialog.webp)
+   ![The Manage access to GitHub dialog, with two temporary allows, when each ends and a button to remove it, between Access ends and Revoke access](/assets/images/console/agents/manage-access-dialog.webp)
 
 Once you end an allow, the rules answer the calls it covered again: on an App secrets Connection from the Agent's next call, and on an HTTP Connection once a running Phase CLI next fetches its configuration. The Agent can file another Change Request for them. Ending an allow also cancels any pending requests for temporary allows on that Workflow's Connection. Ending one needs `AgentWorkflows:update` on the Workflow and `AgentConnections:read`. It is recorded in the organisation's audit log.
 
@@ -200,7 +196,7 @@ Temporary allows also end:
 
 - when their time runs out
 - with the Workflow's grant. If the Workflow loses the Connection and gets it again, it starts with no temporary allows.
-- when the hosts of the Connection change. Each allow was approved for the hosts that the Connection covered at the time.
+- when the hosts of the Connection change. Each allow was approved for the hosts that the Connection covered at the time. Pending requests for a temporary allow on the Connection are then cancelled too.
 
 ## Renew access
 
