@@ -360,6 +360,10 @@ export const navigation = [
         href: '/integrations/platforms/aws-elastic-container-service',
       },
       {
+        title: 'AWS Parameter Store',
+        href: '/integrations/platforms/aws-parameter-store',
+      },
+      {
         title: 'AWS Secrets Manager',
         href: '/integrations/platforms/aws-secrets-manager',
       },
@@ -401,6 +405,7 @@ export const navigation = [
       },
       { title: 'GitLab CI', href: '/integrations/platforms/gitlab-ci' },
       { title: 'Vercel', href: '/integrations/platforms/vercel' },
+      { title: 'Netlify', href: '/integrations/platforms/netlify' },
       { title: 'Railway', href: '/integrations/platforms/railway' },
       { title: 'Render', href: '/integrations/platforms/render' },
       { title: 'Supabase', href: '/integrations/platforms/supabase' },
