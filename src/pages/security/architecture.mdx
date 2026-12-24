@@ -240,9 +240,11 @@ The private key is used to unwrap the *Environment Seed*, which in turn can be u
 
 Agent tokens are used by [Phase AI](/cli/ai) in the Phase CLI to act as an [Agent](/console/agents) in one of its Workflows. A token is tied to one Workflow. It can use only the Phase AI runtime for that Workflow, and the secrets of Apps whose Connections are granted to that Workflow.
 
-Each Agent has its own keys, made on the server when the Agent is created: a random Ed25519 key pair, from which an X25519 key-exchange key pair (<MathSymbol>K<sub>agent</sub><sup>kx</sup></MathSymbol>, <MathSymbol>k<sub>agent</sub><sup>kx</sup></MathSymbol>) is derived. The keyring is wrapped with the server's public key, as for a service account with server-side key management.
+Each Agent has its own keys, made in the browser of the member who creates it: a random Ed25519 key pair, from which an X25519 key-exchange key pair (<MathSymbol>K<sub>agent</sub><sup>kx</sup></MathSymbol>, <MathSymbol>k<sub>agent</sub><sup>kx</sup></MathSymbol>) is derived. The browser wraps the Agent's keyring with the public key <MathSymbol>K<sub>user</sub><sup>kx</sup></MathSymbol> of each member who should hold it, and stores the copies on the backend: one for each `Owner` and `Admin`, and one for each member assigned to the Agent. A member who gets access later gets a copy from the browser of a member who holds the key. The backend deletes a member's copy when they can no longer reach the Agent.
 
-Agent tokens are always made on the server, as [service account tokens](#service-account-tokens) are with server-side key management, except that the server keeps only a digest of the *Token ID*:
+The server does not hold the Agent's keyring, unless an `Owner` or `Admin` turns on [server-side key management](/console/agents#encryption) for the Agent. Their browser then also wraps the keyring with the server's public key. This cannot be undone.
+
+Agent tokens are made in the browser by a member who holds the Agent's key or, with server-side key management, on the server. They are made as [service account tokens](#service-account-tokens) are, except that the server keeps only a digest of the *Token ID*:
 
 - A random 32-byte *Token ID* and a random 32-byte *Wrapping key* <MathSymbol>K<sub>wrapping</sub></MathSymbol> are generated
 - The Agent's private key <MathSymbol>k<sub>agent</sub><sup>kx</sup></MathSymbol> is split into 2 shares: <MathSymbol>s<sub>0</sub></MathSymbol> and <MathSymbol>s<sub>1</sub></MathSymbol>
@@ -250,7 +252,14 @@ Agent tokens are always made on the server, as [service account tokens](#service
 - The server stores the token's Workflow, the public key <MathSymbol>K<sub>agent</sub><sup>kx</sup></MathSymbol>, <MathSymbol>s<sub>1</sub><sup>wrapped</sup></MathSymbol> and a BLAKE2b-256 digest of the *Token ID*. It does not store the *Token ID* itself.
 - The token string has the format: `pss_agent:v1:`<MathSymbol>TokenId</MathSymbol>:<MathSymbol>K<sub>agent</sub><sup>kx</sup></MathSymbol>:<MathSymbol>s<sub>0</sub></MathSymbol>:<MathSymbol>K<sub>wrapping</sub></MathSymbol>
 
-The server returns the token string once. A client authenticates with `Authorization: Bearer Agent <Token ID>`. The server finds the token by the digest and, on every use, checks that the token has not expired, the Agent is active, the Workflow exists, and the member who made the token can still run that Workflow.
+The token string is shown once. When the browser makes the token, it sends the server only what the server stores, and never the token string. A client authenticates with `Authorization: Bearer Agent <Token ID>`. The server finds the token by the digest and, on every use, checks that the token has not expired, the Agent is active, the Workflow exists, and the member who made the token can still run that Workflow.
+
+An Agent gets access to an environment through an App secrets [Connection](/console/agents/connections) that is granted to one of its Workflows. The *Environment Seed* and *Environment Salt* are wrapped with <MathSymbol>K<sub>agent</sub><sup>kx</sup></MathSymbol> and stored on the backend:
+
+- For an end-to-end encrypted App, the browser of the member who gives the access unwraps them with that member's own key and wraps them for the Agent. The backend cannot read them, unless server-side key management is on for the Agent.
+- For an App with server-side encryption, the server wraps them from its own copy.
+
+The Phase CLI reconstructs <MathSymbol>k<sub>agent</sub><sup>kx</sup></MathSymbol> from the token and <MathSymbol>s<sub>1</sub><sup>wrapped</sup></MathSymbol>, unwraps the *Environment Seed*, and encrypts and decrypts secrets on the machine. The backend checks on every call that a grant in force covers the environment and that the Connection's access rules allow the call. A wrapped seed that no grant in force covers is never served, and the backend deletes it.
 
 ### Device-bound tokens
 
@@ -274,7 +283,7 @@ A request that fails any check gets HTTP 401 with the challenge `WWW-Authenticat
 
 ## CLI login
 
-The [CLI login](/access-control/authentication/cli-login) hands a new token from the Console to the Phase CLI through the backend. The browser seals the token to a key that only the CLI holds, so the backend relays a value it cannot read. A token made on the server, such as an Agent token, passes through the backend once when it is made, as it does outside a CLI login. {{ className: 'lead' }}
+The [CLI login](/access-control/authentication/cli-login) hands a new token from the Console to the Phase CLI through the backend. The browser seals the token to a key that only the CLI holds, so the backend relays a value it cannot read. A token made on the server, such as a token of a service account with server-side key management, passes through the backend once when it is made, as it does outside a CLI login. {{ className: 'lead' }}
 
 ### Opening a login request
 
@@ -286,13 +295,13 @@ The [CLI login](/access-control/authentication/cli-login) hands a new token from
 
 - The approval page sends the Request ID and the Link key to read the request. The backend refuses a wrong Link key, so the Request ID alone is not enough to read or answer a request.
 - The page checks that the public key it receives hashes to the Link key before it shows the request or encrypts anything to it. It works out the verification code from its link, for the member to compare with the terminal.
-- The token is made as for any token of its kind. A personal access token is made in the browser from the member's keyring. A service account token is made in the browser by one of the account's [handlers](/access-control/service-accounts#client-side-kms), or on the server when the account has server-side key management. An [Agent token](#agent-tokens) is made on the server.
+- The token is made as for any token of its kind. A personal access token is made in the browser from the member's keyring. A service account token is made in the browser by one of the account's [handlers](/access-control/service-accounts#client-side-kms), or on the server when the account has server-side key management. An [Agent token](#agent-tokens) is made in the browser by a member who holds the Agent's key, or on the server when the Agent has server-side key management.
 - The browser seals the token string to <MathSymbol>K<sub>login</sub></MathSymbol>, and for a personal access token also the member's email address. For each value:
   - X-Wing encapsulation to <MathSymbol>K<sub>login</sub></MathSymbol> gives a shared secret <MathSymbol>ss</MathSymbol> and a 1120-byte ciphertext <MathSymbol>c<sub>kem</sub></MathSymbol>
   - The key <MathSymbol>K<sub>seal</sub></MathSymbol> is the BLAKE2b-256 hash of `phase-webauth-seal-v1\n<host>\n<Request ID>\n<field>`, keyed with <MathSymbol>ss</MathSymbol>. Here `<host>` is the page's hostname in lower case without a port, and `<field>` is `pss` or `email`.
   - The value is encrypted with XChaCha20-Poly1305 under <MathSymbol>K<sub>seal</sub></MathSymbol> with a random 24-byte nonce, giving the ciphertext <MathSymbol>C</MathSymbol>
   - The sealed value is `ph:xw1:` followed by the base64 of <MathSymbol>c<sub>kem</sub> || nonce || C</MathSymbol>
-- The page hands the sealed values to the backend, with the chosen lifetime and whether the token is pinned. The backend checks only their shape, accepts one answer per request, and keeps the answer for at most 120 seconds.
+- The page hands the sealed values to the backend. The backend checks only their shape, accepts one answer per request, and keeps the answer for at most 120 seconds.
 
 ### Collecting the token
 
