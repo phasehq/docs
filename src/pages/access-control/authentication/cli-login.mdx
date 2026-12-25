@@ -114,16 +114,11 @@ If your role also has `Agents:create`, you can make a new Agent without leaving 
 1. Click **New Agent** beside the **Agent** label. The Agent's key is made in your browser, so the Console first asks for your `sudo` password if your keyring is locked. When the organisation has no Agent you can sign in as, the card says **There are no Agents you can sign in as in this organisation.** and shows **Create Agent** instead.
 2. In **Create AI Agent**, keep or change the generated **Name**, and choose the **Harness**. If the CLI reports that it runs under Claude Code, Codex or OpenCode, that harness is already chosen.
 
-   ![The Create AI Agent dialog opened from the CLI authentication page, with a generated name, Claude Code chosen as the harness, and 8 of 10 seats in use](/assets/images/console/access-control/cli-login/create-agent-from-login.webp)
+   ![The Create AI Agent dialog opened from the CLI authentication page, with a generated name and Claude Code chosen as the harness](/assets/images/console/access-control/cli-login/create-agent-from-login.webp)
 
 3. Click **Create**. The dialog closes, and the card chooses the new Agent and its **Default** Workflow.
 
-A new Agent counts against your plan:
-
-- On the Free plan on Phase Cloud, an organisation can have at most 3 Agents. At the limit, the card shows **The Free plan is limited to 3 Agents.** in place of **Create Agent**.
-- On Pro and Enterprise, each Agent takes a seat, like a member. The dialog shows how seats are used, for example **Each Agent takes a seat, like a member: 8 of 10 seats are in use.** on a self-hosted instance with a license, or **Each Agent takes a seat, billed like a member.** on Phase Cloud. When every seat of the license is in use, the card shows **All seats of this organisation's license are in use, and each Agent takes one.** in place of **Create Agent**.
-
-At the limit, **New Agent** is not shown. A disabled Agent still counts. See [AI Agents](/console/agents) for plans and seats.
+**New Agent** is not shown when the organisation can't add another Agent.
 
 ## Token name and expiry
 

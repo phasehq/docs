@@ -2,18 +2,18 @@ import { Tag } from '@/components/Tag'
 import { DocActions } from '@/components/DocActions'
 
 export const description =
-  'Give AI coding tools their own identity in Phase: create Agents in the Console, connect a tool to one, and manage its tokens, settings and seat.'
+  'Give AI coding tools their own identity in Phase: create Agents in the Console, connect a tool to one, and manage its tokens and settings.'
 
 <Tag variant="small">CONSOLE</Tag>
 
 # AI Agents
 
-An Agent is an identity in your organisation for one AI coding tool, such as Claude Code, Codex or OpenCode. Members give the Agent's Workflows access through Connections, and log the Phase CLI in as the Agent on the machine where the tool runs. For a third-party service or a custom HTTP API, the tool only ever holds a placeholder credential, and Phase swaps in the live one on each call. This page covers plans and seats, creating an Agent, connecting an AI tool to it, and managing its tokens, settings and deletion.
+An Agent is an identity in your organisation for one AI coding tool, such as Claude Code, Codex or OpenCode. Members give the Agent's Workflows access through Connections, and log the Phase CLI in as the Agent on the machine where the tool runs. For a third-party service or a custom HTTP API, the tool only ever holds a placeholder credential, and Phase swaps in the live one on each call. This page covers creating an Agent, connecting an AI tool to it, and managing its tokens, settings and deletion.
 
 <DocActions />
 
 <Note>
-  AI Agents are in Beta in the Phase Console. They are available on every plan. How many Agents and Workflows you can have depends on your plan. See [Plans and seats](#plans-and-seats).
+  AI Agents are in Beta in the Phase Console, and available on every plan. The number of Agents you can have may depend on your plan. See [Pricing](https://phase.dev/pricing).
 </Note>
 
 ## How Agents work
@@ -34,19 +34,6 @@ An Agent is an identity in your organisation for one AI coding tool, such as Cla
 4. Set the Connection's [access rules](/console/agents/access-rules). A new packaged service or custom HTTP Connection allows every call until you add rules, apart from the calls its secret guard blocks. A new App secrets Connection allows reads and asks for writes.
 5. Follow what the Agent does in its [Logs](/console/agents/logs).
 
-## Plans and seats
-
-|                     | Free    | Pro                         | Enterprise                  |
-| ------------------- | ------- | --------------------------- | --------------------------- |
-| Agents              | Up to 3 on Phase Cloud, no limit self-hosted | No limit, each takes a seat | No limit, each takes a seat |
-| Workflows per Agent | 3       | 10                          | No limit                    |
-
-On Free, Agents take no seat. On Pro and Enterprise each Agent takes a seat, like a member. See [Seats and plan limits](/console/organisation#seats-and-plan-limits) for how seats are counted and billed.
-
-A disabled Agent keeps its seat, and on Free on Phase Cloud it still counts toward the 3 Agents. Deleting an Agent frees its seat.
-
-To see how many seats and Agents are in use, go to **Organisation settings** → **Organisation** → **Usage**. The **Organisation** tab shows only to roles with a Billing permission. See [Usage](/console/organisation#usage).
-
 ## Create an Agent
 
 You need a role that can create Agents: by default Owner, Admin, Manager or Developer.
@@ -56,22 +43,13 @@ You need a role that can create Agents: by default Owner, Admin, Manager or Deve
 3. Choose the **Harness**, the AI tool this Agent runs in: **Claude Code**, **Codex**, **OpenCode** or **Other**. For Grok Build, VS Code Copilot or any other tool, choose **Other**.
 4. Click **Create**.
 
-   ![Create AI Agent dialog with a generated name, the Claude Code harness selected, and a note that 8 of 10 seats are in use](/assets/images/console/agents/create-agent-dialog.webp)
+   ![Create AI Agent dialog with a generated name and the Claude Code harness selected](/assets/images/console/agents/create-agent-dialog.webp)
 
 Phase creates the Agent with one Workflow, **Default**. Unless you are an Owner or Admin, it assigns you to both. Your browser makes the Agent's key, so your keyring must be unlocked (see [Encryption](#encryption)). The dialog then shows **Initial setup**: the command that logs the Phase CLI in as this Agent, and the `phase ai enable` command for its harness. The copied sign-in command starts with `PHASE_HOST=` and this Console's address, so the CLI signs in to this Console. Click **Continue to Agent** to open the Agent's page, then see [Connect an AI tool](#connect-an-ai-tool).
 
 ![Set up dialog with the sign-in command and the phase ai enable command for the new Agent](/assets/images/console/agents/create-agent-setup-steps.webp)
 
 The harness sets the Agent's icon and label, the harness filter on the canvas, and the `phase ai enable` command the Console shows. You can change it later in [Agent settings](#agent-settings).
-
-### When you can't add an Agent
-
-- **Free on Phase Cloud, with 3 Agents**: **Create Agent** becomes an upgrade button, which opens **Upgrade to Pro for more Agents**. Delete an Agent or upgrade to add another.
-- **Pro or Enterprise, self-hosted, with every license seat in use**: **Create Agent** opens **No free seat for an Agent**. Free a seat by removing a member, a pending invite or an Agent, or contact info@phase.dev to add seats to your license.
-
-Pro and Enterprise on Phase Cloud have no Agent limit. There, the **Create AI Agent** dialog says that each Agent takes a seat, billed like a member. On a self-hosted Pro or Enterprise instance with a license, it shows how many of the license's seats are in use.
-
-![No free seat for an Agent dialog on a self-hosted license with every seat in use](/assets/images/console/agents/no-free-seat-for-agent.webp)
 
 ## Connect an AI tool
 
@@ -233,7 +211,7 @@ While the Agent is disabled:
 - Phase proxies already running for it stop handing out credentials
 - **Generate token** is hidden, and the Agent shows a red **Disabled** badge
 
-Nothing is deleted or retired. The Agent keeps its Workflows, Connection grants, members and tokens, and it keeps its seat. Connection grants with an end time still end on schedule, and pending requests still expire.
+Nothing is deleted or retired. The Agent keeps its Workflows, Connection grants, members and tokens. Connection grants with an end time still end on schedule, and pending requests still expire.
 
 To turn the Agent back on, click **Enable**. Its tokens and Workflows work again as they were. Proxies that stopped start again the next time they are run. Expired tokens stay refused.
 
@@ -255,7 +233,6 @@ You need a role that can delete Agents and an assignment to the Agent: by defaul
   - deletes its Workflows, with their context, and ends every Connection grant
   - retires all its tokens, so they stop working at once
   - removes its member assignments and cancels its pending requests
-  - frees its seat, or one of the 3 Agents on Free on Phase Cloud
 
   The Agent's page, with its **Logs** tab, is gone. Its reads and changes of App secrets stay in each App's logs and in secret history, where it is marked **(Deleted)**. The Connections it used are not deleted, because they belong to the organisation. A Connection that one of its pending setup requests added, still without a credential, is removed.
 </Warning>
