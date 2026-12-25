@@ -157,7 +157,7 @@ You edit the rules in the same dialog. It has no HTTP rules, and each row descri
 - A Connection covers at most 20 Environments.
 
 <Warning>
-  Allowing **Read** lets the Agent read secret values. Anyone who can create a token for this Agent can read these secrets with it.
+  Allowing **Read** lets the Agent use the App's secrets. It sees secret values masked, but the programs that it runs with them get the real ones. Anyone who can create a token for this Agent can read these secrets with it.
 </Warning>
 
 See [App secrets](/cli/ai#app-secrets) for what an Agent can do with them.

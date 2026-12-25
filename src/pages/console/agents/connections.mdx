@@ -7,7 +7,7 @@ export const description = 'Create Connections that let Agent Workflows use a th
 
 # Connections
 
-A Connection gives an Agent's Workflows access to something outside the Agent: a third-party service such as AWS or GitHub, an HTTP API you define, or the secrets of a Phase App. Connections belong to the organisation. You create each one once under **AI Agents** → **Connections**, then grant it to the Workflows that need it. For a third-party service or a custom HTTP API, the Agent gets placeholders in place of the secret: the Phase proxy on the machine that runs the Workflow puts the live credential on each request.
+A Connection gives an Agent's Workflows access to something outside the Agent: a third-party service such as AWS or GitHub, an HTTP API you define, or the secrets of a Phase App. Connections belong to the organisation. You create each one once under **AI Agents** → **Connections**, then grant it to the Workflows that need it. For a third-party service or a custom HTTP API, the Agent gets placeholders in place of the secret: the Phase proxy on the machine that runs the Workflow puts the live credential on each request. For the secrets of a Phase App, the Agent sees secret values masked, and the Phase CLI passes the real ones to the programs that need them.
 
 <DocActions />
 
@@ -234,13 +234,19 @@ An App secrets Connection works with any Phase App, end-to-end encrypted or with
 
 You can create the Connection only if you can access the App and every chosen Environment, and you have permission to read secrets in that App.
 
-Workflows granted the Connection can read the secrets of its Environments. Create, update and delete calls ask until you change the [access rules](/console/agents/access-rules): the Agent files a Change Request, and a member approves or denies it on the [Change Requests](/console/change-requests) page.
+Workflows granted the Connection can use the secrets of its Environments. Create, update and delete calls ask until you change the [access rules](/console/agents/access-rules): the Agent files a Change Request, and a member approves or denies it on the [Change Requests](/console/change-requests) page.
+
+The Agent works with the secrets through the Phase CLI:
+
+- `phase secrets list` and `phase secrets get` show it secret and sealed values masked.
+- `phase run` and `phase secrets export` pass the real values to a program or a file, so that your app can run with them.
+- If one of those values turns up in what the AI tool sends to its model, Phase replaces it with a placeholder, where it reads the tool's model traffic. See [Leak protection](/cli/ai#leak-protection).
 
 <Warning>
-  Unlike other Connections, an App secrets Connection gives the Agent real values: the Phase CLI fetches the secrets with the Agent's token and decrypts them on the machine. Anyone who can create a token for the Agent can read these secrets with it.
+  The values are decrypted on the machine where the Agent runs, so a program that the Agent runs with them can read them. Anyone who can create a token for the Agent can also read these secrets with it.
 </Warning>
 
-How an Agent reads and writes the App's secrets is described in [Phase AI](/cli/ai#app-secrets).
+For the commands an Agent can use, see [Phase AI](/cli/ai#app-secrets).
 
 ## How secrets are stored
 
