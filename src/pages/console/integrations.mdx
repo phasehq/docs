@@ -1,0 +1,249 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description = 'Connect third-party services to your Phase organisation, manage their credentials, and see which syncs and AI Agents use them.'
+
+<Tag variant="small">CONSOLE</Tag>
+
+# Integrations
+
+The **Integrations** section of the Console holds the credentials that Phase uses to reach third-party services, such as cloud providers, CI platforms, hosting services and databases. You add a service once, on the **Integrations** tab. Syncs, Log Streams, Dynamic Secrets and Rotating Secrets then use its credentials. The page also lists the credentials saved for [Agent Connections](#agent-connections).
+
+<DocActions />
+
+## The Integrations page
+
+Click **Integrations** in the sidebar. The page has these tabs:
+
+- **Integrations**: the third-party services connected to your organisation, and their credentials. This page describes this tab.
+- **Syncs**: the secret syncs of all your Apps. Each platform guide shows how to set one up, for example [GitHub Actions](/integrations/platforms/github-actions).
+- **Dynamic Secrets**: the Dynamic Secrets of all your Apps. See [Dynamic Secrets](/console/dynamic-secrets).
+- **Log Streams**: shown only if your role has the Log Streams permission and global access. See [Log Streams](/console/logstreams).
+
+Old links to `/<org>/integrations/credentials` open the **Integrations** tab.
+
+The **Integrations** tab lists **Connected integrations** in a table, with one row for each service. AWS access keys and AWS Assume Role credentials share the **AWS** row. Use the search box to find a service or a credential by name. The columns are:
+
+- **Integration**: the service.
+- **Credentials**: how many credentials the service has, and their names.
+- **Used by**: how many syncs, Log Streams and Agent Connections use the service's credentials.
+- **Created** and **Updated**: when the service's first credential was added, and when one was last changed.
+
+Click **View credentials** on a row to list its credentials. If your role can edit credentials, each one has a **Manage** button. A tag says what each credential is for:
+
+- **Integration**: syncs, Log Streams, Dynamic Secrets and Rotating Secrets.
+- **Agent Connection**: [Agent Connections](#agent-connections) only. These show only if your role can also read Agent Connections. Next to **Used by** are the Agents whose Workflows have a Connection with the credential. Click one to open it. The list names up to three Agents, then counts the rest, such as **+2**. Agents you can't open are counted, not named.
+
+![Integrations tab with the AWS row expanded: AWS secrets sync tagged Integration, and AWS staging and Release deploy role tagged Agent Connection, each with the Agent that uses it](/assets/images/console/integrations/integrations-tab.webp)
+
+## Add an integration
+
+1. Go to **Integrations** in the sidebar. The **Integrations** tab opens.
+2. Click **Add integration**. The **Create new service credentials** dialog opens.
+
+   ![Create new service credentials dialog with a card for each service, from Cloudflare and AWS to LiteLLM and Datadog](/assets/images/console/integrations/add-integration-dialog.webp)
+
+3. Choose the service. For AWS, choose the **Assume Role** or **Access Keys** tab. For GitHub, choose **OAuth** or **Access Token**.
+4. Fill in the fields. Fields that you can leave empty end in **(Optional)**.
+5. Keep or change the **Name** (up to 64 characters), and click **Save**. For GitHub **OAuth**, click **Authenticate with GitHub** instead, and approve the request on GitHub. For Google Cloud and AWS **Assume Role**, click **Verify and save**.
+
+A credential added here is for syncs, Log Streams, Dynamic Secrets and Rotating Secrets. An Agent Connection cannot use it: see [Add a credential for an Agent Connection](#add-a-credential-for-an-agent-connection).
+
+The Console encrypts the values for the Phase server before they leave your browser. For OpenAI and LiteLLM, Phase checks the key with the provider before it saves the credential. For AWS **Assume Role**, Phase checks that it can assume the role (see [AWS External ID](#aws-external-id)).
+
+The guide for each service shows how to create the credential on the service's side. The table below also shows which fields stay visible after you save, and which are [write-only](#write-only-secret-fields).
+
+| Service | Shown after saving | Write-only | Guide |
+| --- | --- | --- | --- |
+| AWS (Access Keys) | ACCESS KEY ID, AWS Region | SECRET ACCESS KEY | [AWS Secrets Manager](/integrations/platforms/aws-secrets-manager), [AWS Parameter Store](/integrations/platforms/aws-parameter-store), [AWS IAM](/integrations/platforms/aws-iam) |
+| AWS (Assume Role) | ROLE ARN, AWS Region, EXTERNAL ID | None | [AWS Secrets Manager](/integrations/platforms/aws-secrets-manager), [AWS Parameter Store](/integrations/platforms/aws-parameter-store), [AWS IAM](/integrations/platforms/aws-iam) |
+| Azure | TENANT ID, CLIENT ID | CLIENT SECRET | [Azure Key Vault](/integrations/platforms/azure-key-vault) |
+| Cloudflare | ACCOUNT ID | ACCESS TOKEN | [Cloudflare Pages](/integrations/platforms/cloudflare-pages), [Cloudflare Workers](/integrations/platforms/cloudflare-workers) |
+| Coolify | COOLIFY URL | API TOKEN | [Coolify](/integrations/platforms/coolify) |
+| Datadog | Datadog Site | API KEY, APPLICATION KEY | [Log Streams](/console/logstreams#datadog) |
+| GitHub | HOST URL, API URL | ACCESS TOKEN | [GitHub Actions](/integrations/platforms/github-actions), [GitHub Dependabot](/integrations/platforms/github-dependabot) |
+| GitLab | GITLAB HOST | GITLAB TOKEN | [GitLab CI](/integrations/platforms/gitlab-ci) |
+| Google Cloud | WORKLOAD IDENTITY PROVIDER, and the public key details | The private key that Phase generated | [GCP Secret Manager](/integrations/platforms/gcp-secret-manager) |
+| HashiCorp Nomad | NOMAD ADDR | NOMAD TOKEN SECRET | [HashiCorp Nomad](/integrations/platforms/hashicorp-nomad) |
+| HashiCorp Vault | VAULT ADDR, VAULT NAMESPACE | VAULT ROLE ID, VAULT SECRET ID | [HashiCorp Vault](/integrations/platforms/hashicorp-vault) |
+| LiteLLM | GATEWAY URL | API KEY | [LiteLLM](/integrations/platforms/litellm) |
+| Netlify | None | ACCESS TOKEN | [Netlify](/integrations/platforms/netlify) |
+| OpenAI | None | ADMIN API KEY | [OpenAI](/integrations/platforms/openai) |
+| PostgreSQL | USERNAME, HOST, PORT, DATABASE | PASSWORD | [PostgreSQL](#postgre-sql) |
+| Railway | None | API TOKEN | [Railway](/integrations/platforms/railway) |
+| Render | None | API KEY | [Render](/integrations/platforms/render) |
+| Supabase | None | ACCESS TOKEN | [Supabase](/integrations/platforms/supabase) |
+| Vercel | None | API TOKEN | [Vercel](/integrations/platforms/vercel) |
+
+## Manage credentials
+
+1. On the **Integrations** tab, click **View credentials** on the service's row.
+2. Click **Manage** on the credential. The **Manage** dialog for that credential opens.
+3. Change the name or the fields, and click **Save**.
+
+   ![Manage dialog of the Cloudflare credential with its ACCOUNT ID shown, and the saved ACCESS TOKEN shown as dots with a lock](/assets/images/console/integrations/manage-credential-dialog.webp)
+
+In the **Manage** dialog:
+
+- A write-only field that holds a saved value shows a row of dots and a lock. Type a new value to replace it. Leave it empty to keep the saved value. You cannot remove a saved write-only value.
+- To remove an optional value that is not write-only, clear the field and save.
+- For OpenAI and LiteLLM, Phase checks a new key with the provider before it saves. A key that you keep is not checked again.
+- For Google Cloud, you can change only the name and the **WORKLOAD IDENTITY PROVIDER**. To use a different signing key, add a new credential.
+
+If someone else saves the same credential after you open **Manage**, Phase refuses your save with "Integration Credential revision changed; refresh and try again". Close the dialog, open **Manage** again, and make your change again.
+
+## Write-only secret fields
+
+After you save a credential, Phase never shows its secret values again: not in the Console, and not to members whose role can read integration credentials. Only the fields that say where the service is or which account to use stay visible, such as a host, a region or an account ID. The [table above](#add-an-integration) lists the write-only fields of each service.
+
+Syncs, Log Streams, Dynamic Secrets, Rotating Secrets and Agent Connections still use the saved values. For an Agent Connection, the Phase proxy on the machine that runs the Agent receives them (see [Agent Connections](#agent-connections)). To change a secret value, enter the new one in **Manage**.
+
+## Change an endpoint
+
+Some fields say where Phase sends a credential:
+
+- Coolify: **COOLIFY URL**
+- GitHub: **HOST URL**, **API URL**
+- GitLab: **GITLAB HOST**
+- HashiCorp Nomad: **NOMAD ADDR**
+- HashiCorp Vault: **VAULT ADDR**
+- LiteLLM: **GATEWAY URL**
+- PostgreSQL: **HOST**, **PORT**
+
+When you change one of these fields, you must also enter every saved secret value of the credential again. This stops a member who can edit a credential from sending its saved secret to a server they control. As soon as you change the field, each saved write-only field shows **Re-enter to change** and the names of the changed fields, for example "Re-enter to change HOST". If you save without the secret values, Phase refuses the save with a message such as "Re-enter PASSWORD to change HOST".
+
+![Manage dialog of the Production database PostgreSQL credential after a HOST change, with "Re-enter to change HOST" in the PASSWORD field and the note that 1 Agent Connection uses the credential](/assets/images/console/integrations/manage-reenter-secret.webp)
+
+If Agent Connections use a PostgreSQL, GitHub or GitLab credential, a change to some of its fields also moves those Connections. See [When a credential moves Agent Connections](#when-a-credential-moves-agent-connections).
+
+## AWS External ID
+
+An AWS Assume Role credential carries an External ID. Phase makes it for your organisation when you open the **Assume Role** form, and sends it each time it assumes the role. It isn't a secret: the form and the **Manage** dialog show it. It can't be changed once the credential is saved.
+
+The role's trust policy must require the External ID. When you click **Verify and save**, Phase assumes the role to check it, and refuses a role that it can assume without the External ID.
+
+The form writes a script that creates the role with the right trust policy and permissions. Keep the form open until you save: each time you open it, Phase makes a new External ID. On a self-hosted instance, set up the [AWS integration](/self-hosting/configuration/envars#aws-integration) first, because Phase needs its own AWS identity to assume a role. The [AWS Secrets Manager](/integrations/platforms/aws-secrets-manager), [AWS Parameter Store](/integrations/platforms/aws-parameter-store) and [AWS IAM](/integrations/platforms/aws-iam) guides show the full setup.
+
+![AWS Assume Role form with an AWS account ID, the script that creates the role, and the External ID with a copy button](/assets/images/console/integrations/aws-assume-role-form.webp)
+
+To point a credential at another role, add its External ID to that role's trust policy, change **ROLE ARN** in the **Manage** dialog and save. Phase checks the new role first.
+
+If the **Manage** dialog says **No External ID**, the credential was saved without one:
+
+1. Click **Generate**.
+2. Click **Copy trust policy**, and give the role that trust policy in AWS.
+3. Click **Save**.
+
+The credential keeps working without an External ID, but you can't point it at another role until it has one.
+
+## PostgreSQL
+
+PostgreSQL credentials are for [Agent Connections](/console/agents/connections) to a PostgreSQL database. No sync uses them, so add one from a Connection:
+
+1. Go to **AI Agents** → **Connections** and click **Create Connection**.
+2. Under **Service**, choose **PostgreSQL**. Under **Third-party credentials**, choose **Add integration**.
+3. Fill in the fields:
+   - **USERNAME** and **PASSWORD**: the database user that the Agent's Connection signs in as.
+   - **HOST**: a host name or an IP address, with no scheme, port or path.
+   - **PORT (Optional)**: a number from 1 to 65535. Leave it empty for 5432.
+   - **DATABASE (Optional)**: the database to use.
+4. Keep or change the **Name**, and click **Save**.
+
+   ![PostgreSQL form in the Create new service credentials dialog, opened from Create Connection, filled in for a credential named Analytics database, with the password hidden](/assets/images/console/integrations/add-postgresql-credential.webp)
+
+When you save, Phase checks that a Connection can use the values. If it cannot, Phase refuses the save with an error, for example "PostgreSQL credential is incomplete or invalid".
+
+The **PASSWORD** is write-only. **HOST** and **PORT** are [endpoints](#change-an-endpoint), so a change to either one needs the password again. A Connection that uses the credential applies only to that host and port.
+
+## How credentials are used
+
+### Syncs, Log Streams, Dynamic Secrets and Rotating Secrets
+
+- **Syncs**: each sync uses one credential of its service. When you create a sync, you choose it under **Service credentials**. If the service has no credentials yet, **Add integration** opens the **Integrations** tab with the service's form. To move a sync to other credentials, open the sync's **Manage sync** dialog. AWS Parameter Store syncs start at the region of the credential you choose.
+- **Log Streams**: a Datadog Log Stream uses a Datadog credential. See [Log Streams](/console/logstreams#datadog).
+- **Dynamic Secrets** use AWS credentials. See [AWS IAM](/integrations/platforms/aws-iam).
+- **Rotating Secrets** use OpenAI and LiteLLM credentials as their root credentials. See [Rotating Secrets](/console/rotating-secrets).
+
+### Agent Connections
+
+An [Agent Connection](/console/agents/connections) to AWS, PostgreSQL, GitHub, GitLab, Cloudflare, Vercel, Render, Railway or Supabase uses one credential of that service. An AWS Connection can use AWS access keys or an AWS Assume Role credential. Custom HTTP Connections and App secrets Connections do not use saved credentials.
+
+Credentials for Agent Connections are kept apart from the others. A Connection uses only credentials tagged **Agent Connection**, and syncs, Log Streams, Dynamic Secrets and Rotating Secrets can't use those. To use the same key or token for both, save it twice.
+
+#### Add a credential for an Agent Connection
+
+Choose **Add integration** at the end of the **Third-party credentials** list, in one of these places:
+
+- the **Create Connection** or the edit dialog of a Connection. See [Connections](/console/agents/connections#packaged-services).
+- the dialog that answers an Agent's request for a Connection or for new credentials. See [Change Requests](/console/change-requests#connection-requests).
+
+The form is the same as on the **Integrations** tab, and the credential you save is tagged **Agent Connection**. A GitHub **OAuth** credential started there is too.
+
+**View credential** in a Connection's edit dialog opens the **Integrations** tab with that credential highlighted.
+
+#### What the Agent gets
+
+When an Agent uses the Connection, the Phase proxy on the machine that runs the Agent receives the credential's secret values and adds them to the Agent's calls. For an AWS Assume Role credential, it receives short-lived keys for the role. The Agent gets placeholders in place of the secret values. Some values that are not secret, such as a Cloudflare **ACCOUNT ID** or a PostgreSQL **USERNAME**, reach it unchanged. See [Connections](/cli/ai#connections) in the CLI docs.
+
+### When a credential moves Agent Connections
+
+A PostgreSQL, GitHub or GitLab Connection takes its host from its credential:
+
+- PostgreSQL: **HOST**, **PORT** and **DATABASE**.
+- GitHub: **API URL**. When it is empty, the Connection uses the GitHub.com API.
+- GitLab: **GITLAB HOST**.
+
+If you change these fields on a credential that Agent Connections use, the **Manage** dialog shows a note such as "1 Agent Connection uses this credential. Saving moves it to the new host, port and database, and Agents using it have to be restarted." When you save:
+
+- Every Connection that uses the credential moves to the new endpoint.
+- If the host or port changes, the [temporary allows](/console/agents/access-rules#temporary-allows) on those Connections end, and pending requests for one are cancelled.
+- The organisation's audit log gets a "Moved Agent Connection" event for each Connection that moved.
+
+A GitHub or GitLab credential that Agent Connections use must keep an `https://` endpoint that a Connection can use. If the new value is not one, Phase refuses the save with "This credential is used by an Agent Connection." and the reason.
+
+## Delete credentials
+
+1. On the **Integrations** tab, click **View credentials** on the service's row.
+2. Click **Manage** on the credential, then **Delete**. If your role can delete credentials but not edit them, the **Delete** button is on the credential's row instead.
+3. In the **Delete authentication credentials** dialog, click **Delete**.
+
+<Warning>
+  Deleting credentials cannot be undone.
+</Warning>
+
+If syncs or Log Streams use the credential, the dialog says how many. You can still delete it, but they stop working until you give them other credentials. A Log Stream without credentials is paused.
+
+**Used by** and this dialog do not count Dynamic Secrets or Rotating Secrets. Deleting a credential that they use leaves them without credentials: Dynamic Secrets cannot create leases, and Rotating Secrets stop rotating, until you choose other credentials for them.
+
+### Credentials that Agent Connections use
+
+You cannot delete a credential while an Agent Connection uses it, whatever the Connection's state. A Connection needs its credential to reach its service, so Phase does not let a deletion leave Connections without one. The dialog says how many Connections use the credential, links to **View Agent Connections**, and keeps **Delete** turned off. The server refuses the deletion too, with "This credential is used by an Agent Connection and cannot be deleted".
+
+![Delete authentication credentials dialog with the warning that 1 Agent Connection uses the credentials, the View Agent Connections link, and the Delete button turned off](/assets/images/console/integrations/delete-blocked-by-agent-connections.webp)
+
+To delete the credential:
+
+1. Go to **AI Agents** → **Connections**.
+2. Edit each Connection that uses the credential and choose other credentials, or delete the Connection.
+3. Delete the credential.
+
+## Permissions
+
+The **Integration Credentials** permission of a role controls the **Integrations** tab:
+
+- **Read**: see the tab, and choose credentials for syncs and Connections. Without it, the tab shows **Access restricted**.
+- **Create**: **Add integration**.
+- **Update**: **Manage**.
+- **Delete**: **Delete**.
+
+A credential tagged **Agent Connection** needs the same action on **Agent Connections** too: read to see it, update to change it, delete to delete it. To add one, a role needs create on **Integration Credentials**, and create or update on **Agent Connections**. Without them, the credential is not listed, in the Console or through the API.
+
+With the default roles:
+
+| Role | Integration credentials | Agent Connection credentials |
+| --- | --- | --- |
+| Owner, Admin, Manager | See, add, change and delete | See, add, change and delete |
+| Developer | See, add and change | None |
+| Service | See | None |
+
+See [Roles](/access-control/roles).

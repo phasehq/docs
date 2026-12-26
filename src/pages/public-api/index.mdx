@@ -51,6 +51,8 @@ When deciding between authentication token types, you may consider:
 - **Service Account Token**: Belongs to a [Service Account](/access-control/service-accounts). Inherits the Access Control policies and Roles from a service account.
 - **Personal Access Token (PAT)**: Belongs to a human user. Inherits the Access Control policies and Roles from a user. Has access to all Apps and Environments that a particular user has access to. Will return any [Personal Secret Overrides](/console/secrets#override-a-secret-personal-secrets) you might have set for a given secret.
 
+The public API refuses [Agent tokens](/access-control/authentication/tokens#agent-tokens) with `401`. They work only with the Phase CLI, where an AI tool reads and writes an App's secrets with `phase` commands. See [App secrets](/cli/ai#app-secrets) in the Phase AI docs.
+
 Example:
 
 <CodeGroup>
@@ -66,6 +68,22 @@ curl https://api.phase.dev/v1/secrets/?app_id=8d8fde43-ceb6-4c92-a776-827433512f
 ```
 
 </CodeGroup>
+
+### Tokens pinned to a device
+
+A [CLI login](/access-control/authentication/cli-login) pins the token it makes to the device when **Pin this token to this device (DPoP)** is ticked. The box shows when the Phase CLI offers a device key, and is ticked by default. A pinned token works only with the Phase CLI on that device: the CLI signs each request with a key kept on the device, and sends the proof in the `DPoP` header.
+
+A request that sends a pinned token without a valid proof, for example from curl, an SDK or another machine, is refused with `401`. The `WWW-Authenticate` header is `DPoP error="invalid_dpop_proof"`, so a client can tell this refusal from a token that has expired or been deleted. The message says what to do:
+
+```json
+{
+  "error": "This token is pinned to the device \"alex-macbook-pro\" and only works with the Phase CLI on that device. Run \"phase auth\" on this machine to log in again."
+}
+```
+
+Other messages say that the proof was signed by a different device, that it is too old or from the future (check the machine's clock), or why it was rejected.
+
+To call the API from another client, use a token that is not pinned: untick the box when you approve the CLI login, or generate the token in the Console.
 
 ## Encryption Mode
 

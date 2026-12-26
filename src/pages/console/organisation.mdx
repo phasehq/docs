@@ -28,11 +28,11 @@ This page lists all Apps in your Organisation, along with information about the 
 
 This page lists all members of your Organisation. If you are an Owner or Admin, you can modify member roles from this screen.
 
-![organisation members](/assets/images/console/organisation/organisation-members.webp)
+![Members list of the Acme organisation with the Add members button](/assets/images/console/organisation/organisation-members.webp)
 
-You can also invite new members to your Organisation. To invite a new member, click on the "Add a member" button, enter the email of the user you wish to invite, optionally select a role and click "Invite". You will need to manually provision access to Apps for the new member.
+You can also invite new members to your Organisation. To invite a new member, click **Add members**, enter the email of the user you wish to invite, optionally select a role and click **Invite**. You will need to manually provision access to Apps for the new member.
 
-![invite member](/assets/images/console/organisation/organisation-member-invite.webp)
+![Invite members dialog with one email address, the Developer role and the Invite button](/assets/images/console/organisation/organisation-member-invite.webp)
 
 You are limited to selecting a non Global Access role when inviting a new member. This is because the user has not created an account and associated cryptographic keys. For more information on Global Access roles, see [Roles](/access-control#global-access).
 
@@ -44,9 +44,53 @@ When you invite a member or change a member's role, you can only select a role w
 
 ## Settings
 
-This page shows your account and recovery info related to this Organisation. You can view your current role, preferences and download your account recovery kit from this screen. This page will also show you the current billing status of your Organisation.
+The **Settings** page has three tabs:
 
-![organisation settings](/assets/images/console/organisation/organisation-settings.webp)
+- **Organisation**: the organisation's plan, usage and billing, and, for the Owner, the **Danger Zone**. You see this tab only if your role can read, update or delete **Billing**.
+- **Account & Security**: your role, your recovery kit, your public key and, if you sign in with a password, **Change password**.
+- **App**: the Console theme and release information.
+
+![Organisation tab of the Settings page, with the Plan and Usage cards](/assets/images/console/organisation/organisation-settings.webp)
+
+### Plan
+
+The **Plan** card shows the organisation's plan, and whether it runs on **Phase Cloud** or is **Self-hosted**. On Free and Pro, **Compare plans** opens the pricing page. If your role can update billing, there is also **Upgrade**: on Phase Cloud it opens the upgrade dialog, and on a self-hosted instance it tells you how to contact Phase for an upgrade.
+
+On a self-hosted instance with a license, the card shows the license: its plan, its ID, who it is issued to, how many seats it has and when it expires. An expired license is shown in red.
+
+![Plan card of a self-hosted Enterprise organisation with its Phase Enterprise license: 10 seats, expires in 12 months](/assets/images/console/organisation/organisation-plan-license.webp)
+
+On Phase Cloud, the card shows the subscription: its plan and status, the billing cycle, and the next payment with the card it is charged to. A cancelled subscription shows when it ends. If a payment has failed, the card says so, for example **Payment overdue**.
+
+If your role can update billing, you can also:
+
+- Click **Pay invoice**, shown when an invoice is unpaid, to open that invoice.
+- Click **Modify** to change the plan or the billing period. See [Modify your subscription](#modify-your-subscription). A cancelled subscription has no **Modify**.
+- Click **Manage billing** to open the billing portal in a new tab.
+- Click **Cancel**, then **Cancel subscription**, to cancel the subscription at the end of the billing cycle. Click **Resume** to keep a cancelled subscription.
+- On Enterprise with legacy pricing, click **Switch to new pricing** to move to the current pricing. The switch is permanent.
+
+### Modify your subscription
+
+On Phase Cloud, to change your plan or how often you pay:
+
+1. On the Plan card, click **Modify**.
+2. Select a **Plan**, **Pro** or **Enterprise**, and a **Billing period**, **Monthly** or **Yearly**. **Current** marks what you have now.
+3. Click **Update subscription**.
+
+### Usage
+
+The **Usage** card shows what the organisation uses:
+
+- **Seats**: the seats in use, including pending invites. A bar splits them into members, service accounts and Agents, where each takes a seat. If there is a limit, it also shows how many seats are free. Click a kind in the legend to open its page.
+- **Apps** and **Agents**: how many there are, out of the limit where there is one. **Agents** shows only where Agents are counted apart from seats.
+- **Plan limits**: the limits per App and per Agent, if there are any.
+
+![Usage card with the seats in use, split between members and Agents](/assets/images/console/organisation/organisation-usage-license.webp)
+
+See [Pricing](https://phase.dev/pricing) for what each plan includes.
+
+### Account & Security
 
 The **Account & Security** tab lets you view your recovery kit and change your password for this account.
 
@@ -85,7 +129,7 @@ Organisation Owners can delete an organisation. Deleting it locks the organisati
 On Phase Cloud, an organisation with unpaid invoices can't be deleted. Pay them first.
 
 <Warning>
-  Once the 7 days have passed, deletion **can't be undone**. Audit logs and secret access logs are deleted with the organisation.
+  Once the 7 days have passed, deletion **can't be undone**. Audit logs, secret access logs and Agent logs are deleted with the organisation.
 </Warning>
 
 To delete an organisation:
@@ -101,6 +145,7 @@ For the next 7 days, the organisation is locked:
 
 - Nobody can open it. It stays in the organisation list, with its deletion date.
 - Access tokens, service accounts, SCIM and external identities stop working, so apps and CI pipelines can't fetch secrets.
+- Agent tokens stop working, so AI tools signed in as an [Agent](/console/agents) can't use Phase. Phase refuses them with "This organisation is scheduled for deletion."
 - Secret syncs and secret rotations pause.
 - On Phase Cloud, a paid subscription is set to cancel at the end of the current billing period.
 
@@ -122,6 +167,7 @@ After 7 days, Phase:
 - Stops syncs and log streams. Secrets already synced to other services stay there.
 - On Phase Cloud, cancels the remaining subscription.
 - Deletes the organisation and all of its data: apps, environments, secrets and secret history, members, invites, teams, roles, network access policies, service accounts and access tokens, integrations, log streams, SSO and SCIM configuration, audit logs and secret access logs.
+- Deletes its AI Agents and their data: Workflows, Agent tokens, Connections and their access rules, Change Requests, Agent logs, and the placeholder credentials that Phase handed to Agents in place of live ones.
 - Deletes accounts provisioned by SCIM that don't belong to another organisation.
 - Emails the Owner to confirm the deletion.
 

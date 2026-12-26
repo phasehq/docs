@@ -1,0 +1,225 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description = 'Read the runtime log of an Agent in the Phase Console: proxied calls, leak protection events, credential releases and refused calls to App secrets.'
+
+<Tag variant="small">CONSOLE</Tag>
+
+# Agent logs
+
+Every [Agent](/console/agents) has a **Logs** tab with its runtime log. The log lists the calls that the Phase proxy made for the Agent's Workflows, what [leak protection](/cli/ai#leak-protection) found in the model traffic of its AI tool, and the events that the Console records itself, such as when it gives a Connection's credential to a proxy. No event holds a secret value.
+
+<DocActions />
+
+<Note>
+  AI Agents are in Beta in the Phase Console.
+</Note>
+
+## Open the Logs tab
+
+1. Go to **AI Agents** → **Agents** and select an Agent.
+2. Open the **Logs** tab.
+
+![The Logs tab of the Claude Code Agent, with a leak protection event and proxied calls to Linear and GitHub, one of them refused by an Ask rule](/assets/images/console/agents/agent-logs.webp)
+
+What you see depends on your role:
+
+- The tab needs the organisation-level `Logs` permission with read access. The default Owner, Admin, Manager and Developer roles have it. Without it, the tab shows **Access restricted**.
+- Owners and Admins see every event of the Agent. Every other role sees only the events of the Workflows that the member is assigned to, and needs `AgentWorkflows` read access for them.
+- Connection names need `AgentConnections` read access. The default Developer role does not have it, so for a Developer each call reads **No connection**, and its details show **None** for the Connection.
+
+## Columns
+
+The log is a table with the newest events first. Click a row to see its [details](#event-details).
+
+| Column | Shows |
+| --- | --- |
+| **Time** | When the event happened, as a relative time. Hover over it to see the full date and time. Click the column header to sort oldest first or newest first. |
+| **Workflow** | The Workflow that the event belongs to. |
+| **Request** | What happened. For a proxied call: the method, the host and port, and the path without its query string. Under it: the Connection that the call used, or **No connection**. Other events read differently, see [Kinds of event](#kinds-of-event). |
+| **Proxy decision** | **Allow**, **Block**, **Ask** or **Error**. |
+| **Status** | The HTTP status code, and under it how long the call took in milliseconds. An event without a status code shows its outcome, such as `released`, or **No status**. |
+
+The proxy decisions:
+
+- **Allow**: the call went through.
+- **Block**: the call was refused.
+- **Ask**: an access rule set to Ask refused the call. The Agent can file a [Change Request](/console/change-requests) to be allowed.
+- **Error**: something failed, for example the Console could not resolve a credential.
+
+Under a **Block** or an **Ask**, the log shows the kind of call and the rule that decided it, when the event records them, for example **Delete · Delete calls: Block**. The rule reads **Default** when the Connection's default decided, and **Secret guard** when the secret guard blocked the call. See [Access rules](/console/agents/access-rules).
+
+### Live updates and history
+
+While the table is sorted newest first, the line above it reads **Live polling**, and new events appear at the top every 5 seconds while the browser tab is visible. The dot next to it is green, or amber when polling fails. While the table is sorted oldest first, live updates pause.
+
+The table loads 25 events at a time. Click **Load more** to load the next 25. Each new page starts with a divider, such as **Page 2**. The table loads at most 1,000 events. To see events older than that, narrow the [filters](#filter-events).
+
+Events are in the order they happened, not the order Phase received them. The proxy uploads its events in batches, so an event that reaches Phase late takes its place by time. When it is older than every event already loaded and older pages remain, it shows only when you load its page with **Load more**.
+
+## Kinds of event
+
+The **Request** column tells the kinds of event apart:
+
+| Request column | Event |
+| --- | --- |
+| A method, a host and a path, such as **GET api.github.com:443/repos/acme/backend/pulls** | A call that the Agent's AI tool made through the proxy. |
+| A sentence, such as **Removed 2 secret values from a request to api.anthropic.com** | A [leak protection event](#leak-protection-events). |
+| **Credential Release Runtime** | The Console gave a Connection's credential to a proxy. This is recorded for each Connection once in each proxy run, and again when the credential's value or the client's IP address changes. The **Detail** block says who received it (a member's login or an Agent token) and the client's IP address. It never holds the value. |
+| **Credential Resolution Error Runtime** | The Console could not resolve a Connection's credential, so it did not give it to the proxy. |
+| **Connection Configuration Error Runtime** | A Connection's saved configuration no longer loads. This is recorded at most once an hour for the same error. |
+| A method, **Runtime** and the path of the secrets API | A call to an App's secrets, made with an Agent token, that an access rule set to Ask or that was refused. The **Detail** block names the App and the Environment, unless you cannot access them. |
+
+An allowed call to an App's secrets is not in this log. Each secret that it read or wrote is in the App's **Logs**, see [Agent activity elsewhere](#agent-activity-elsewhere). The Change Requests that an Agent files are on the [Change Requests](/console/change-requests) page.
+
+## Event details
+
+Click a row to expand it.
+
+| Field | Shows |
+| --- | --- |
+| **Event ID** | The ID of the event. |
+| **Connection** | The Connection, or **None**. |
+| **Provider** | The service, as the event names it, for example **GitHub**. |
+| **Timestamp** | When the event happened. |
+| **Ingested** | When Phase received the event. |
+| **Protocol** | The protocol of the call, for example `http`. |
+| **Outcome** | The result that the proxy or the Console recorded, such as `denied` or `released`. **Unknown** when there is none. |
+| **Bytes in / out** | The bytes in and out of the call, as the proxy counted them. |
+| **Credential action** | What the proxy did with the credential. For an event that the Console writes, the provider of the credential. **Unknown** when the event does not say. |
+| **Kind of call** and **Rule** | For a **Block** or an **Ask**: the class of the call and the rule that decided it. |
+| **Reason** | The reason code that the proxy or the Console recorded, for example `lockdown_unbound_host`. **No reason recorded** when there is none. |
+| **Detail** | Other data recorded with the event, as JSON. |
+
+![A DELETE call on the Stripe API Connection expanded, blocked by the rule DELETE: Block](/assets/images/console/agents/agent-logs-event-details.webp)
+
+## Filter events
+
+Click **Filter** above the table. A green dot on the button shows that a filter is on.
+
+- **Proxy decision**: **Allow**, **Block** or **Error**. There is no filter for **Ask**.
+- **Event type**: **Leak protection** shows only [leak protection events](#leak-protection-events).
+- **Time range**: **Last hour**, **Last 24h**, **Last 7d**, **Last 30d**, or **Custom** with a **Start** and an **End** in your local time. A preset range starts from the moment you pick it and does not move forward. To move it, clear it and pick it again.
+- **Workflow**: one option for each of the Agent's Workflows that you can see.
+- **Provider**: type the ID of the provider exactly, for example `github`, and click **Apply**.
+
+Click a selected option again to clear it. Click **Reset filter** to clear all the filters.
+
+![The filter panel of the Logs tab, with Block and Last 24h selected and github typed under Provider](/assets/images/console/agents/agent-logs-filter.webp)
+
+## Repeats and late uploads
+
+Some rows have a note on their second line:
+
+- **+N more like this**: the row stands for N more calls of the same kind. The Phase CLI records the first call of each kind and counts the calls that follow, instead of a row for each one. See [Phase AI](/cli/ai#security).
+- **Received after access ended**: Phase received the event after the Agent's access ended, because the Agent was disabled or deleted, its Workflow was deleted, or its Agent token expired or was revoked. For up to 10 minutes after access ends, the Console can still accept the last events that a running proxy uploads, so the calls made just before the end are kept. To see the delay, compare **Timestamp** and **Ingested** in the expanded row.
+
+## Leak protection events
+
+[Leak protection](/cli/ai#leak-protection) is the Phase CLI replacing secret values in what an AI tool sends to its model provider. The CLI reports what it found as leak protection events, with placeholders such as `ph:secret:<id>` in place of values. To see only these events, click **Filter** → **Event type** → **Leak protection**.
+
+The **Request** column of a leak protection event holds a sentence. It is red for a blocked request or a high severity, amber when Phase did not read the traffic, and green for a canary. Under the sentence:
+
+- a severity badge, **High severity**, **Medium severity** or **Low severity**, when the event has one.
+- the AI tool and how its traffic was captured, for example **Claude Code · Phase AI proxy**, or **Codex · phase up** for traffic that [`phase up`](/cli/ai#read-model-traffic-with-phase-up) captured.
+
+The **Status** column holds the outcome:
+
+| Status | Example sentence | Meaning |
+| --- | --- | --- |
+| **Censored** | Removed 2 secret values from a request to api.anthropic.com | Phase replaced secret values before the request left the machine. The sentence reads **Checked a request to … and removed nothing** when there was nothing to replace. |
+| **Observed** | Saw 2 secret values in a request to api.anthropic.com (observe mode, nothing changed) | Leak protection is in observe mode: it found values and reported them, and changed nothing. |
+| **Reported** | Found a secret in a header sent to api.anthropic.com and left it | Phase found a value in a place where it does not replace values, such as a header or text that the provider signed. The value was left in place. |
+| **Blocked** | Blocked a request to api.anthropic.com with a secret in its URL | Phase found a secret value that it could not replace, for example in the URL, so it blocked the request. |
+| **Not read** | Did not read a request to api.anthropic.com: the body was binary | Phase could not read the request, so it did not check it. |
+| **Reading paused** | Not reading api.anthropic.com for 1 minute: the tool refused Phase's certificate | Phase stopped reading the tool's traffic to this host for a time. |
+| **Working** | Replaced the Phase canary in a request to api.anthropic.com | Phase replaced a canary value, so it reads this tool's model traffic. The status is a green badge. |
+
+The sentence says request, message (for WebSocket traffic) or connection, as the event does. After **Did not read** or **Not reading**, the reason follows the colon, for example **the body was over the size limit** or **the tool refused Phase's certificate**.
+
+![Leak protection events of Claude Code: Censored, Working, Blocked, Reading paused, Not read and Reported](/assets/images/console/agents/agent-logs-leak-protection.webp)
+
+### Leak protection details
+
+Click a leak protection event to expand it. Next to **Event ID**, **Timestamp**, **Ingested**, **Request** and **Protocol**, it shows the fields that the event has:
+
+| Field | Shows |
+| --- | --- |
+| **Tool** | The AI tool, for example **Claude Code** or **Codex**. |
+| **Captured by** | **Phase AI proxy** or **phase up**. |
+| **Mode** | The leak protection mode, for example **Censor**. |
+| **Severity** | The severity of the event. |
+| **Found in** | Where the values were, for example **Body** or **Header**. |
+| **Found** | What was found: known secret values, token-shaped values replaced or found, token-shaped strings noted but not replaced, values found in signed text and left alone, and the number of distinct secrets in the request. |
+| **Shows** | For a canary, what it shows: **Phase is reading this tool's model traffic**, or **Known credential formats are being looked for**. |
+| **Token formats** | The credential formats found, such as **Password in a URL** or **Value after a secret-sounding name**. |
+| **Not reading for** | How long Phase stopped reading the traffic to the host. |
+| **Reason** | Why the request was blocked, censored, observed or reported, when the event says. |
+
+**Placeholders** lists the placeholders in the request, at most 20 for each event. When there were more, the list ends with a count, such as **+3 more not named in this event**.
+
+- With an Agent token's login, a placeholder holds the ID of the secret, and the Console shows where the secret is: **A secret in backend (Development)**, with a link to the secret.
+- When you cannot access the App or the Environment, the Console does not show its name: **A secret in an app you can't access**, or **A secret in backend (an environment you can't access)**.
+- With a member's own login, placeholders do not hold the ID, because the ID would be the secret's key name. The Console adds **Key names are not sent for this login.**
+
+![An expanded leak protection event with two placeholders, each shown as A secret in backend (Development)](/assets/images/console/agents/agent-logs-leak-protection-details.webp)
+
+### Check that Phase reads the traffic
+
+On the Agent's **Overview** tab, **Try this in your Agent** has a **Canary test** prompt. Send it from an AI tool that has Phase AI on. When Phase reads the tool's model traffic, it replaces the canary value, and the log shows a **Working** event. Click **See it in Logs** to open the log.
+
+On the Agent's **Settings** tab, under **Leak protection**, **Known credential formats** has a **Check the switch** prompt. It shows **Working** in the log only while **Known credential formats** is on.
+
+## Add a blocked host
+
+When the proxy runs with [`--lockdown`](/cli/ai#options), it blocks calls to hosts that no Connection covers. You can add such a host to a Connection from the log when all of these are true:
+
+- The Workflow of the blocked call has exactly one packaged service Connection over HTTP, and it is an AWS Connection. PostgreSQL, custom HTTP and App secrets Connections do not count. The row then shows **Target:** and the name of that Connection.
+- No other Workflow is granted the Connection.
+- Your role can update Workflows (`AgentWorkflows`) and read and update Connections (`AgentConnections`), and you can update this Workflow.
+
+To add the host:
+
+1. On the row, click **Add host for review**.
+
+   ![The Logs tab of Release bot, with a blocked call to minio.acme.internal:9000, Target: AWS releases, and the Add host for review button](/assets/images/console/agents/agent-logs-add-host.webp)
+
+2. The dialog names the host and the Connection. Click **Add host for review**.
+
+   ![The Add host for review dialog, naming minio.acme.internal:9000 and the AWS releases Connection](/assets/images/console/agents/agent-logs-add-host-dialog.webp)
+
+3. The row shows **Host review pending**. Until a different member approves the new host on the Connection, the Workflow cannot load its configuration. See [Connections](/console/agents/connections).
+
+<Warning>
+  Adding a host ends every temporary allow on the Connection, and the
+  Connection keeps the host until someone removes it.
+</Warning>
+
+The button is turned off while the Connection has other hosts waiting for review. Approve those first. To add a host to a custom Connection, edit the custom Connection. To add a host to a Connection that other Workflows use, edit it on the **Connections** page. Each added host is recorded in the organisation's audit log, for example **Allowed minio.acme.internal:9000 on Agent Connection 'AWS releases'**.
+
+## How long events are kept
+
+The Console keeps an Agent's events until the organisation is deleted. They have no retention period, and the self-hosted [`purge_app_logs`](/self-hosting/maintenance#purging-old-audit-logs) command does not remove them. When you delete an Agent, its **Logs** tab is no longer available.
+
+## Agent activity elsewhere
+
+The Logs tab is the Agent's runtime log. An Agent's activity also shows in these places.
+
+### App logs and secret history
+
+The secrets that an Agent reads or writes with an Agent token are in the App's **Logs**, one **Read secret** event for each secret read, and the secret's history names the Agent. See [Agents in the logs](/console/apps#agents-in-the-logs).
+
+### Audit logs
+
+The organisation's **Audit Logs** record the changes to Agents, their Workflows, members and tokens, to Connections, their access rules, hosts and grants, and to Change Requests. They are on the **All** tab, with a description such as **Created Agent 'Release bot'**. Your role needs the organisation-level `Logs` permission with read access.
+
+When an Agent cancels a Change Request with its Agent token, the **Actor** is the member who made the token, and **Via** shows the token's name. A Change Request that an Agent files with its Agent token adds no entry. The members' decisions on it do.
+
+### Log Streams
+
+[Log Streams](/console/logstreams#agents) export:
+
+- An Agent's secret writes, through **App secret logs**, and its reads, through **App secret reads**, one event for each secret. The `actor` is of type `agent`, with the Agent token and the Workflow.
+- The changes to Agents, Connections and Change Requests, through **Organisation audit logs**.
+
+The Logs tab itself is not exported. Leak protection events, proxied calls and credential releases stay in the Console.

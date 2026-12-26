@@ -220,7 +220,19 @@ export const navigation = [
       { title: 'Secrets', href: '/console/secrets' },
       { title: 'Dynamic Secrets', href: '/console/dynamic-secrets' },
       { title: 'Rotating Secrets', href: '/console/rotating-secrets' },
+      { title: 'Change Requests', href: '/console/change-requests' },
+      { title: 'Integrations', href: '/console/integrations' },
       { title: 'Log Streams', href: '/console/logstreams' },
+    ],
+  },
+  {
+    title: 'AI Agents',
+    links: [
+      { title: 'Overview', href: '/console/agents' },
+      { title: 'Workflows', href: '/console/agents/workflows' },
+      { title: 'Connections', href: '/console/agents/connections' },
+      { title: 'Access rules', href: '/console/agents/access-rules' },
+      { title: 'Logs', href: '/console/agents/logs' },
     ],
   },
   {
@@ -279,6 +291,7 @@ export const navigation = [
         title: 'Account Management',
         href: '/access-control/authentication/account',
       },
+      { title: 'CLI login', href: '/access-control/authentication/cli-login' },
       { title: 'Tokens', href: '/access-control/authentication/tokens' },
       {
         title: 'SCIM Provisioning',

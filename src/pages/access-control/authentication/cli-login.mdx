@@ -1,0 +1,207 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description =
+  'Approve a Phase CLI login in the Console: check the verification code, choose who the CLI signs in as, and set the token name, expiry, device pin and offline access.'
+
+<Tag variant="small">AUTHENTICATION</Tag>
+
+# CLI login
+
+When you run `phase auth`, the Phase CLI opens a login request on the Console and prints a link and a verification code. You open the link in a browser, sign in to the Console if asked, check that the request is yours, choose who the CLI signs in as, and approve it. The Console makes a new token and passes it to the CLI encrypted, so only the CLI that opened the request can read it. {{ className: 'lead' }}
+
+<DocActions />
+
+<Warning>
+Approve only a login that you started yourself. The token goes to the CLI that opened the request, wherever it runs, and not to the device you approve on. If you did not run `phase auth`, or the verification code is not the one in your terminal, click **Deny**.
+</Warning>
+
+## Start a login
+
+Run `phase auth` in your terminal. Its options, such as `--token-type`, `--token-name` and `--token-lifetime`, preset the choices on the approval page. See the [`auth` command](/cli/commands#auth) for the CLI side.
+
+The CLI prints a link of the form `https://<your Console>/webauth/v2/<request id>/<link key>` and a verification code. Open the link in any browser: on the same machine, or on another device when the CLI runs in a container, over SSH or in CI.
+
+- If you are signed out, the Console asks you to sign in, with your second factor when [two-factor authentication](/access-control/authentication/mfa) is on, and then opens the link again.
+- A login request lasts 10 minutes. A page left open longer shows **This login request has expired**.
+- A link that was cut short shows **This link is not valid**.
+
+Older versions of the Phase CLI still open the earlier login page, which shows a banner asking you to [upgrade the CLI](/cli/install), asks for your `sudo` password, and makes a personal access token that never expires and is not pinned to a device.
+
+## Choose the organisation
+
+The card is headed **CLI authentication**. Choose the organisation in the **Organisation** dropdown at the top right. Each organisation shows your role in it. If you belong to only one organisation, the card shows its name instead of the dropdown.
+
+The page opens on the organisation you last made a token in, else one you own, else the first one you can use. An organisation where your account keys are set up is chosen over one where they are not.
+
+Some organisations are listed but cannot be chosen:
+
+- **SSO required**: the organisation requires single sign-on, or your membership is managed by SCIM, and you did not sign in to the Console with that organisation's SSO. Sign in with its SSO provider, then open the link again.
+- **pending deletion**: the organisation is scheduled for deletion.
+
+Changing the organisation clears the service account, Agent or Workflow you chose.
+
+If your account keys are not set up in the organisation, the card says so, for example **Your account keys in Acme are not set up yet.** Click **Set up account keys** to [set them up](/console/users#account-keys-and-signup). The approval page opens again when you are done. If it is the only organisation you can use, the Console takes you to the setup at once.
+
+If you do not belong to any organisation yet, the Console takes you to create one. Open the link again afterwards, before the request expires.
+
+## Check the verification code
+
+Below the header, the card shows:
+
+- the device name, with an icon for the kind of machine
+- a line such as **MacBook Pro · Apple M3 Max · macOS 26.2**
+- the **IP address** that the Console saw the request come from
+- amber badges when the CLI does not run in a person's own terminal: **SSH session**, **Container**, **CI**, or the AI tool, such as **AI coding tool: claude-code**
+- the **Verification code**, in the form `XXXX-XXXX`
+
+Compare the verification code with the one in your terminal. They must be the same. The page works out the code from the link it was opened with, so a different code means that this is not the login request your CLI opened.
+
+The device name, the model line and the badges are what the CLI says about itself. They help you recognise the machine, but the Console cannot check them.
+
+![The top of the CLI authentication page: the Acme organisation, the device alex-macbook-pro with its model line and IP address, the verification code, and the pin option with a Secure Enclave key](/assets/images/console/access-control/cli-login/device-and-verification-code.webp)
+
+## Choose who to sign in as
+
+Under **Sign in as**, choose one of three cards:
+
+| Card | Line on the card | The CLI signs in as |
+| --- | --- | --- |
+| **Agent** | For your AI coding harness | An [Agent](/console/agents) and one of its Workflows |
+| **Service account** | Scoped access to specific resources | A [service account](/access-control/service-accounts) |
+| **Personal access token** | Carries your own permissions | You |
+
+The page opens on the kind that the CLI asked for, else on **Personal access token**. The CLI asks for the kind given with `--token-type`, and for an Agent when an AI coding tool started `phase auth` without it. You can choose another kind.
+
+![The CLI authentication page in Acme with Personal access token chosen, alex@acme.example as the account, an expiry of 24 hours, and the pin and offline access boxes ticked](/assets/images/console/access-control/cli-login/approval-page-personal-access-token.webp)
+
+### Personal access token
+
+The **Account** field shows your email address. The token carries your own permissions, and the CLI also receives your email address, encrypted in the same way as the token. Any member of the organisation can make one. The token is made with your keyring: see [Unlock your keyring](#unlock-your-keyring).
+
+### Service account
+
+Search for the account in the **Service account** field. The list shows the service accounts you can see, with their roles. **View service account** opens the chosen account in a new tab.
+
+You can make a token for a service account when all of these are true:
+
+- Your role can see service accounts (`ServiceAccounts:read`) and create their tokens (`ServiceAccountTokens:create`). Team-owned accounts follow the team's [rules](/access-control/teams#visibility-and-management-rules).
+- You are one of the account's handlers, or the account uses [Server-side KMS](/access-control/service-accounts#server-side-kms).
+- The account has no permissions or environment access beyond your own.
+
+Accounts that fail the second or third check are greyed out with **You cannot make a token for it**. The page does not check `ServiceAccountTokens:create`: without it, an account is not greyed out, and the Console refuses the token when you click **Approve**.
+
+For an account with Server-side KMS, the server makes the token, and you are not asked to unlock your keyring. Otherwise the token is made in your browser with your keyring, as one of the account's handlers.
+
+If you cannot see any service account in this organisation, the card says **There are no service accounts you can sign in as in this organisation.** If your role can create service accounts, a **Create a service account** link opens the service accounts page in a new tab. The list loads again when you come back to the tab.
+
+![A Manager in Acme choosing a service account, with the list open on deploy-bot (Service role) and admin-automation (Manager role)](/assets/images/console/access-control/cli-login/sign-in-as-service-account.webp)
+
+### Agent
+
+Choose the **Agent** and the **Workflow** to sign in as. The list shows the active Agents that have a Workflow you can use. When you choose an Agent, its first Workflow is chosen for you. **View Agent** opens the Agent in a new tab.
+
+An Agent token is tied to the Workflow you choose here. See [Agent tokens](/access-control/authentication/tokens#agent-tokens) for what it can do.
+
+You need `Agents:read`, `AgentTokens:create` and `AgentWorkflows:read`, and, unless you are an Owner or Admin, you must be assigned to the [Workflow](/console/agents/workflows). Without the first two permissions, the card shows **You do not have permission to make Agent tokens in this organisation.**
+
+The token is made in your browser with the Agent's key, so you also need a copy of that key. Owners, Admins and the members assigned to the Agent normally have one. An Agent whose key you do not hold is greyed out with **You do not hold this Agent's key**, unless [server-side key management](/console/agents#encryption) is on for it: the server can then make the token.
+
+![Signing in as an Agent, with Claude Code and its Backend Workflow chosen, and the list of Agents in Acme open on Claude Code, Codex and Release bot](/assets/images/console/access-control/cli-login/sign-in-as-agent.webp)
+
+If your role also has `Agents:create`, you can make a new Agent without leaving the page:
+
+1. Click **New Agent** beside the **Agent** label. The Agent's key is made in your browser, so the Console first asks for your `sudo` password if your keyring is locked. When the organisation has no Agent you can sign in as, the card says **There are no Agents you can sign in as in this organisation.** and shows **Create Agent** instead.
+2. In **Create AI Agent**, keep or change the generated **Name**, and choose the **Harness**. If the CLI reports that it runs under Claude Code, Codex or OpenCode, that harness is already chosen.
+
+   ![The Create AI Agent dialog opened from the CLI authentication page, with a generated name and Claude Code chosen as the harness](/assets/images/console/access-control/cli-login/create-agent-from-login.webp)
+
+3. Click **Create**. The dialog closes, and the card chooses the new Agent and its **Default** Workflow.
+
+**New Agent** is not shown when the organisation can't add another Agent.
+
+## Token name and expiry
+
+**Token name** is filled in with the name that the CLI sent. It is required and can be up to 64 characters.
+
+**Expires** offers **24 hours**, **7 days**, **30 days**, **60 days**, **90 days** and **Never**, plus the lifetime that the CLI asked for with `--token-lifetime` when it is not one of these. The line under the field shows when the token expires, for example **Expires Dec 15th, 1:54 PM**, or **Never expires**.
+
+The field opens on the lifetime the CLI asked for, else on your saved choice, else on **24 hours**. When you change the expiry yourself and the login is approved, this browser remembers your choice for the organisation. Next time the line under the field ends with **Your saved choice on this browser.**
+
+## Pin the token to the device
+
+When the CLI offers a device key, the device section has a box, **Pin this token to this device (DPoP)** (Recommended), with the line **Prevents token use in the case of exfiltration.** It is ticked by default, for all three kinds of token.
+
+A pinned token works only when each request carries a fresh proof signed by the device's key. The Phase CLI on that machine adds the proof. A copy of the token is refused everywhere else: on another machine, in an [SDK](/sdks), in the [Kubernetes operator](/integrations/platforms/kubernetes), or in a direct REST API call. This protects the token if it is copied off the machine.
+
+A pinned token used without a valid proof gets HTTP 401 with a message that says what to do, for example:
+
+```text
+This token is pinned to the device "alex-macbook-pro" and only works with the Phase CLI on that device. Run "phase auth" on this machine to log in again.
+```
+
+If the message says that the proof is too old or from the future, check the machine's clock: a proof must be within 2 minutes of the Console's time.
+
+The badge on the right shows the kind of key the CLI reports: **Secure Enclave key (reported by the CLI)** when the CLI reports a key in a Mac's Secure Enclave, otherwise **Software key**. The Console cannot check where the key is kept.
+
+Untick the box for a token that must work outside the Phase CLI on this machine. If the CLI offers no device key, the box is not shown and the token is not pinned.
+
+A pin cannot be removed or changed later. Delete the token and log in again. Token lists mark pinned tokens: see [Tokens pinned to a device](/access-control/authentication/tokens#tokens-pinned-to-a-device).
+
+## Offline access
+
+**Enable offline access**, with the line **Allows the offline use of secrets.**, is ticked by default for a personal access token or a service account token. With it ticked, the Phase CLI may store the token's key share on disk, which [offline mode](/cli/commands#offline-mode) (`PHASE_OFFLINE=1`) needs. Untick it and the CLI does not store the key share, so offline mode does not work with the token. The CLI still receives the key share while it is online: the Phase CLI honours the setting, and the Console does not enforce it.
+
+With **Agent** chosen, the box is greyed out and reads **Not available for an Agent token.** Agent tokens are never used offline.
+
+The setting is stored with the token. Token lists do not show it.
+
+## Unlock your keyring
+
+A personal access token, a service account token made as a handler, and an Agent token made with the Agent's key are made in your browser with your keyring:
+
+- If this browser remembers your `sudo` password, the keyring opens by itself.
+- Otherwise, clicking **Approve** asks for your `sudo` password. The approval carries on once the keyring is unlocked.
+
+Tokens for service accounts with Server-side KMS, and for Agents with server-side key management, need no unlock: the server can make them.
+
+## Approve or deny
+
+**Approve** is enabled once you have chosen an organisation where your account keys are set up and the token has a name. For a service account token you must also choose an account, and for an Agent token an Agent and a Workflow.
+
+1. Click **Approve**, and unlock your keyring if asked. The page makes the token, encrypts it for the CLI and hands it to the Console's backend, which passes it on.
+2. The page shows **Login approved** and who the CLI is signed in as. Under it is a summary: the token name, the Workflow for an Agent, the expiry, and the device when the token is pinned, for example **Pinned to alex-macbook-pro**.
+
+   ![The Login approved screen with the token summary](/assets/images/console/access-control/cli-login/login-approved.webp)
+
+3. Go back to your terminal. You can close the tab.
+
+To refuse the request, click **Deny**. The page shows **Login denied**: no token was made, and the CLI is told on its next check.
+
+Both screens have a button to your organisation, such as **Go to Acme**, or **Go to Console**.
+
+A request can be answered once. After approval, the encrypted token waits up to 2 minutes for the CLI to collect it. If the CLI does not collect it in time, the token stays in the Console, but the CLI never receives it: delete it from its token list and run `phase auth` again. If the page cannot hand the token over, it deletes the token it just made. If it cannot delete it either, it asks you to delete the token yourself.
+
+The new token is listed with the other tokens of its kind, and the audit log records it as created by you. An Agent token is recorded as an event on its Agent, on the audit log's **All** tab and not on the **Tokens** tab.
+
+## Troubleshooting
+
+| Screen or message | What it means | What to do |
+| --- | --- | --- |
+| **This link is not valid** | The link is incomplete, or it is not this request's link. | Copy the whole link, or run `phase auth` again. |
+| **This login request has expired** | The 10 minutes are over, the CLI stopped waiting, or the CLI already collected its token. | Run `phase auth` again. |
+| **This login request was denied** | Someone denied the request. | Run `phase auth` again. |
+| **This login request was approved** | Someone approved the request, and the CLI has not collected the token yet. It cannot be used again. | Run `phase auth` to log in once more. |
+| **This login request could not be loaded** | The page could not load the request: it could not reach the Console, or the Console answered with an error, for example because it cannot reach the store that holds login requests. | Check your connection, then click **Try again**. On a self-hosted instance, also check Redis. |
+| **Login requests are unavailable right now. Try again shortly.** | Shown by the CLI, or as a notification after **Approve** or **Deny**: the Console cannot reach the store that holds login requests. | Try again shortly. On a self-hosted instance, check Redis. |
+
+Problems while you approve or deny show as notifications. When the Console refuses to make a token, for example for a missing permission, the notification gives its reason, and you can change your choices and approve again.
+
+## Self-hosting
+
+- Login requests are kept in Redis or Valkey, not in the database, and expire on their own. All backend replicas must use the same Redis. When Redis cannot be reached, the CLI and the page's notifications say **Login requests are unavailable right now. Try again shortly.**, and an approval page that is opening shows **This login request could not be loaded**.
+- Each client address can open 60 login requests a minute, with IPv6 addresses counted per /64. Each request can be polled 60 times a minute, and each address can make 60 failed polls a minute. These limits are fixed.
+- The whole instance accepts at most [`WEBAUTH_MAX_OPENS_PER_MINUTE`](/self-hosting/configuration/envars#additional-environment-variables) new login requests a minute, 1200 by default.
+- Keep the server's clock right. The CLI's device signature must be within 5 minutes of the server's time when the request opens, and each device proof within 2 minutes.
+- Behind a reverse proxy, have the proxy set `X-Real-IP` to the client's address, replacing any value the client sent. The backend reads `X-Real-IP` first, then the first address in `X-Forwarded-For`, and trusts either: a client that can set them chooses the address that the limits count and the page shows. Without them, the limits count every CLI as the proxy's address, and the page shows the proxy's address.
+- Open the link with the hostname that the CLI printed. The token is encrypted for the hostname of the page you approve on, and the CLI opens it only for the hostname it used. If your Console has more than one hostname, a login approved on another one gives the CLI a token it cannot read.

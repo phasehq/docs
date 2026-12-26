@@ -27,7 +27,7 @@ You can use Phase to sync secrets to AWS Systems Manager Parameter Store. Each s
 
 Phase needs an IAM role it can assume in your AWS account.
 
-1.  In the Phase Console, go to **Integrations** > **Third-party credentials**, click **AWS** (under **Add credentials**, if you already have some) and select the **Assume Role** tab.
+1.  In the Phase Console, go to **Integrations** and, on the [Integrations](/console/integrations) tab, click **Add integration**. Choose **AWS** and select the **Assume Role** tab.
 2.  Enter your 12-digit **AWS account ID**.
 3.  Copy the script from the **AWS Parameter Store** tab and run it in [AWS CloudShell](https://console.aws.amazon.com/cloudshell/home), signed in to that account. It creates a role that Phase can assume only with the External ID Phase made for your organisation, and gives it the permissions below. It's safe to run again, and running another tab adds that integration to the same role.
 4.  Choose the **AWS Region**, give the credentials a **Name**, and click **Verify and save**.

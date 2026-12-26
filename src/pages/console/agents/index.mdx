@@ -1,0 +1,238 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description =
+  'Give AI coding tools their own identity in Phase: create Agents in the Console, connect a tool to one, and manage its tokens and settings.'
+
+<Tag variant="small">CONSOLE</Tag>
+
+# AI Agents
+
+An Agent is an identity in your organisation for one AI coding tool, such as Claude Code, Codex or OpenCode. Members give the Agent's Workflows access through Connections, and log the Phase CLI in as the Agent on the machine where the tool runs. For a third-party service or a custom HTTP API, the tool only ever holds a placeholder credential, and Phase swaps in the live one on each call. The secret values of a Phase App are masked for it. This page covers creating an Agent, connecting an AI tool to it, and managing its tokens, settings and deletion.
+
+<DocActions />
+
+<Note>
+  AI Agents are in Beta in the Phase Console, and available on every plan. The number of Agents you can have may depend on your plan. See [Pricing](https://phase.dev/pricing).
+</Note>
+
+## How Agents work
+
+- An **Agent** belongs to the organisation, not to a member. It stands for one AI coding tool, its **harness**.
+- Each Agent has one or more **Workflows**. A Workflow is the unit of access: it has its own tokens, Connections, context notes and members. Every Agent starts with a Workflow named **Default**. See [Workflows](/console/agents/workflows).
+- A **Connection** gives Workflows access to something outside the Agent. There are three kinds. A packaged service Connection uses a [credential saved for Agent Connections](/console/integrations#agent-connections) for one of nine services that Phase knows, such as AWS, GitHub or PostgreSQL. A custom HTTP Connection holds a secret for any HTTP API. An App secrets Connection gives access to the secrets of a Phase App. The Agent sees secret values masked, and the Phase CLI passes the real ones to the programs that need them, such as your app. Connections belong to the organisation, and you grant them to Workflows. See [Connections](/console/agents/connections).
+- **Access rules** on each Connection decide which calls the Agent can make, which need a member's approval, and which are blocked. See [Access rules](/console/agents/access-rules).
+- When an Agent needs access it does not have, it files a Change Request and shows you a link to it. Members answer requests on the **Change Requests** page. See [Change Requests](/console/change-requests).
+- On the machine, the Phase CLI logs in as one Workflow of the Agent. The Phase proxy, which the CLI starts, gives the AI tool placeholder credentials and swaps in the live credential on calls to a Connection's hosts. It also replaces secret values in what the tool sends to its model. In the CLI docs, the placeholders are called decoys, and the proxy is part of the Phase Interceptor. See [Phase AI](/cli/ai).
+- Calls through Connections, credential releases and leak protection events show in the Agent's log. See [Logs](/console/agents/logs).
+
+## Get started
+
+1. [Create an Agent](#create-an-agent). Phase adds its first Workflow, **Default**.
+2. [Connect an AI tool](#connect-an-ai-tool): log the Phase CLI in as the Agent on the machine where the tool runs, run `phase ai enable`, and [check that it works](#check-that-it-works).
+3. Give the Workflow access. Create a Connection and grant it to the Workflow (see [Connections](/console/agents/connections) and [Workflows](/console/agents/workflows)), or let the Agent ask for one and approve its request (see [Change Requests](/console/change-requests)).
+4. Set the Connection's [access rules](/console/agents/access-rules). A new packaged service or custom HTTP Connection allows every call until you add rules, apart from the calls its secret guard blocks. A new App secrets Connection allows reads and asks for writes.
+5. Follow what the Agent does in its [Logs](/console/agents/logs).
+
+## Create an Agent
+
+You need a role that can create Agents: by default Owner, Admin, Manager or Developer.
+
+1. Go to **AI Agents** and click **Create Agent**, on the **Overview** canvas or the **Agents** tab.
+2. Enter a **Name**, up to 64 characters. The field starts with a random name, which you can keep.
+3. Choose the **Harness**, the AI tool this Agent runs in: **Claude Code**, **Codex**, **OpenCode** or **Other**. For Grok Build, VS Code Copilot or any other tool, choose **Other**.
+4. Click **Create**.
+
+   ![Create AI Agent dialog with a generated name and the Claude Code harness selected](/assets/images/console/agents/create-agent-dialog.webp)
+
+Phase creates the Agent with one Workflow, **Default**. Unless you are an Owner or Admin, it assigns you to both. Your browser makes the Agent's key, so your keyring must be unlocked (see [Encryption](#encryption)). The dialog then shows **Initial setup**: the command that logs the Phase CLI in as this Agent, and the `phase ai enable` command for its harness. The copied sign-in command starts with `PHASE_HOST=` and this Console's address, so the CLI signs in to this Console. Click **Continue to Agent** to open the Agent's page, then see [Connect an AI tool](#connect-an-ai-tool).
+
+![Set up dialog with the sign-in command and the phase ai enable command for the new Agent](/assets/images/console/agents/create-agent-setup-steps.webp)
+
+The harness sets the Agent's icon and label, the harness filter on the canvas, and the `phase ai enable` command the Console shows. You can change it later in [Agent settings](#agent-settings).
+
+## Connect an AI tool
+
+On the machine where the AI tool runs, the Phase CLI logs in as one Workflow of the Agent. Then `phase ai enable` sets up the tool. See [Set up](/cli/ai#set-up) and the guide for your tool: [Claude Code](/integrations/agents/claude-code), [Codex](/integrations/agents/codex), [OpenCode](/integrations/agents/opencode), [Grok Build](/integrations/agents/cursor) or [VS Code Copilot](/integrations/agents/vscode-copilot).
+
+There are two ways to log the CLI in as an Agent: approve a CLI login, or generate a token in the Console. The **Getting started** prompt on the **Home** page has the AI tool install the Phase CLI, start an Agent login and run `phase ai enable` for you. See [Home page](/console#home-page).
+
+### Approve a CLI login
+
+This is the recommended way. You approve the login in the Console, and the token goes straight to the CLI.
+
+1. On the machine where the AI tool runs, run:
+
+   ```fish
+   phase auth --token-type agent --token-lifetime 30d
+   ```
+
+   On a self-hosted instance, start the command with `PHASE_HOST=` and your Console's address. Without it, a login the AI tool starts goes to Phase Cloud, unless the CLI is already logged in to your instance. The AI tool can run this itself and show you the link and the code.
+
+2. Open the link it prints. The **CLI authentication** page opens, with **Sign in as** set to **Agent**. If you belong to more than one organisation, choose it under **Organisation** at the top of the card.
+3. Check that the **Verification code** matches the one in the terminal.
+4. When **Pin this token to this device (DPoP)** shows, leave it ticked. A pinned token works only from that device.
+5. Choose the **Agent** and its **Workflow**. Set the **Token name** and when it **Expires**.
+6. Click **Approve**.
+
+The page lists only active Agents that have a Workflow you can use. An Agent whose key you do not hold is greyed out, unless [server-side key management](#encryption) is on for it. To create an Agent there, click **New Agent**, or **Create Agent** when there is none. The new Agent and its **Default** Workflow are then selected. **Enable offline access** is not available for an Agent token. See [CLI login](/access-control/authentication/cli-login).
+
+### Generate a token in the Console
+
+Use this when you want to paste a token into the CLI yourself. Click **Generate token** beside the Agent's tabs, or on its card on the **Overview** canvas, and copy the token. See [Generate an Agent token](/access-control/authentication/tokens#generate-an-agent-token). Then, on the machine where the AI tool runs, run `phase auth --mode token` and paste the token at the prompt. Paste it only there, never into the AI tool's chat.
+
+A token generated in the Console is never pinned to a device. To pin one, approve a CLI login instead.
+
+### Check that it works
+
+Once the tool runs with Phase, the Agent's **Last seen** time updates. Paste the **Canary test** prompt from the Agent's **Overview** tab into the tool. The reply should not contain the test value, and the Agent's **Logs** tab shows the event as **Working**. If the value comes back unchanged, Phase is not reading that session: start the tool with `phase ai run`, or bring up the tunnel with [`phase up`](/cli/ai#read-model-traffic-with-phase-up).
+
+## The Agent page
+
+Open an Agent from the sidebar, the canvas or the **Agents** tab. The header shows its name, its ID with a copy button, its status (**Active** or **Disabled**) and its harness. **Generate token** sits beside the tabs while the Agent is active and you can generate tokens for one of its Workflows. The token is made in your browser with the Agent's key. If you do not hold the key, the dialog says so (see [Encryption](#encryption)).
+
+- **Overview**: up to 3 of the Agent's pending requests, each with a **Review** link. When there are more, a link opens the **Workflows** tab. The **Try this in your Agent** card has prompts to paste into the AI tool once Phase AI is on. **Canary test** checks that Phase reads the tool's model traffic. **Connect Phase apps** and **Connect third-party services** have the Agent ask for access. Summary cards show the Agent's Workflows, tokens and members.
+- **Workflows**: each Workflow with its Connections, pending requests and context. The tab shows how many requests are pending. See [Workflows](/console/agents/workflows), [Connections](/console/agents/connections) and [Access rules](/console/agents/access-rules).
+- **Logs**: the Agent's runtime log, with calls through its Connections, credential releases and leak protection events. You need a role that can read logs. See [Logs](/console/agents/logs).
+- **Tokens**: the Agent's tokens. See [Agent tokens](#agent-tokens).
+- **Members**: the Owners and Admins, who reach every Workflow, and the members assigned to each Workflow. Only roles that can read Agent members see the list, by default Owner and Admin. See [Workflows](/console/agents/workflows).
+- **Settings**: name, harness, leak protection and encryption, and the controls to disable or delete the Agent. See [Agent settings](#agent-settings).
+
+The requests an Agent files are answered on the **Change Requests** page. See [Change Requests](/console/change-requests).
+
+![Overview tab of the Claude Code Agent with 6 pending requests, the Workflows, Tokens and Members cards, and the top of the Try this in your Agent card](/assets/images/console/agents/agent-overview-tab.webp)
+
+## Find your Agents
+
+**AI Agents** in the sidebar, marked **Beta**, lists up to 5 Agents, the most recently active first. When there are more, **All agents** follows with the total. Below **AI Agents**, **Change Requests** shows to members whose role can read requests. Its number counts the pending requests that wait on you: those on Workflows you are assigned to, on Agents you created, or that you were asked to review, and that your role lets you approve or deny. It lists up to 5 of them, and **All pending** opens the page when there are more. See [Change Requests](/console/change-requests).
+
+The **AI Agents** page has three tabs:
+
+- **Overview**: a canvas with your Agents on one side and your Connections on the other. Lines join each Workflow on an Agent card to the Connections granted to it, and a clock on a line marks access that ends. Point at a line to see when, and click it to [manage that access](/console/agents/workflows#manage-access) if you can update the Workflow. Each Agent card shows its harness, a green (active) or red (disabled) dot, when it was last active, the Workflows you can use with the number of Connections each has, and up to 3 pending requests, each with a **Review** link. Above the canvas you can search, filter by harness, and turn on **Pending requests**. With that filter on, or while you point at a pending request, an amber line shows the access the request asks for: dotted when approving adds a grant, solid when the Workflow already has it. **Create Agent** is at the top of the Agents column, and **Generate token** is on the card of each active Agent you can generate tokens for. Roles that can't read Connections, by default Developer, see no Connections and no lines, and every Workflow on their cards shows **No Connections**.
+- **Agents**: a table of Agents with who created each one, how many members are assigned to it (Owners and Admins are not counted), the Workflows you can use, and when it was last seen. Roles that can't read Agent members, by default Manager and Developer, see 0 assigned. Search by Agent name or creator, and click **Manage** to open an Agent.
+- **Connections**: the organisation's Connections. Only roles that can read Connections see this tab, by default Owner, Admin and Manager. See [Connections](/console/agents/connections).
+
+![Overview canvas with the Claude Code card, its pending requests and its Backend and Payments Workflows, joined by lines to the Connections granted to them](/assets/images/console/agents/agents-overview-canvas.webp)
+
+![Agents table with Claude Code, Codex and Release bot, each with its creator, assigned members, Workflows and last activity](/assets/images/console/agents/agents-list.webp)
+
+## Who can see an Agent
+
+- Owners and Admins see every Agent and every Workflow through their role. They are never assigned to an Agent, and their access can't be removed there.
+- Every other member sees an Agent only when they are assigned to it, and can use only the Workflows they are assigned to. Their role must also allow them to read Agents.
+- A member who creates an Agent is assigned to it and to its **Default** Workflow. A member who creates a Workflow is assigned to it.
+- Members are assigned on the Agent's **Members** tab, by default by Owners and Admins only. See [Workflows](/console/agents/workflows).
+- A member who opens an Agent they are not assigned to sees **Agent not found**.
+
+What the managed roles can do by default:
+
+|                                                  | Owner, Admin | Manager            | Developer          |
+| ------------------------------------------------ | ------------ | ------------------ | ------------------ |
+| See Agents                                       | All          | Assigned           | Assigned           |
+| Create an Agent                                  | Yes          | Yes                | Yes                |
+| Change an Agent's settings, disable or enable it | Yes          | Assigned           | Assigned           |
+| Generate and revoke tokens                       | Yes          | Assigned Workflows | Assigned Workflows |
+| Create, edit and delete Connections              | Yes          | Yes                | No                 |
+| Grant Connections to a Workflow                  | Yes          | Assigned Workflows | No                 |
+| Approve or deny Change Requests                  | Yes          | Assigned Workflows | No                 |
+| Delete an Agent                                  | Yes          | Assigned           | No                 |
+
+A Developer can create an Agent and connect a tool to it, but can't grant it a Connection or approve its requests. To get a request decided, open it on the **Change Requests** page and click **Ask for review** to put it in front of a member who can approve it.
+
+Only Owners and Admins reach Agents without an assignment, so members with a custom role must always be assigned. The other pages in this section name permissions as `Resource:action`, for example `AgentConnections:read`, which is read access to **Agent Connections** in the role editor. See [Permissions for Agents](/access-control/roles#permissions-for-agents).
+
+## Agent tokens
+
+An Agent token logs the Phase CLI in as one Workflow of one Agent. It starts with `pss_agent:v1:`. It can call only the Phase AI endpoints for that Workflow, which the Phase CLI uses to load its Connections and context, report its events and file requests. It can also use the secrets of Apps whose Connections are granted to that Workflow. Phase shows a token once and does not store it.
+
+The Agent's **Tokens** tab lists them. To revoke one, see [Agent token list](/access-control/authentication/tokens#agent-token-list). For when Phase refuses or retires a token, see [When an Agent token stops working](/access-control/authentication/tokens#when-an-agent-token-stops-working).
+
+## Agent settings
+
+Open the Agent and go to **Settings**. To change settings, or to disable or enable the Agent, you need a role that can update Agents and an assignment to the Agent: by default Owners, Admins, and assigned Managers and Developers. Without it, the settings are read-only and **Disable** is not shown.
+
+### Agent details
+
+- **Name**: click the name to edit it, then press Enter or click **Save**.
+- **Agent ID**: click it to copy it.
+- **Harness**: click **Change**, choose another harness, and click **Save harness**.
+- **Created**: when the Agent was created, and by whom.
+- **Last seen**: the last time the Phase CLI used one of the Agent's Workflows.
+
+![Agent section of the Settings tab for Claude Code with the name, Agent ID, harness, creator and last seen time](/assets/images/console/agents/agent-settings-details.webp)
+
+### Leak protection
+
+Leak protection sets what Phase replaces in what the Agent's AI tool sends to its model, before the model sees it. It works where Phase reads the tool's model traffic.
+
+- **Secrets stored in Phase** is **Always on**. Phase keeps an inventory of the secrets the Phase CLI fetches on the machine the Agent runs on, and replaces their values. It covers secret, sealed and dynamic secrets, and Phase's own personal access tokens, service account tokens and Agent tokens. It covers values from 12 characters up to 64 KB, also when they are written in Base64, hex, URL encoding or as a JSON string. Config values, shorter values, values made of only a few different characters, and secrets the CLI has not fetched on that machine are not replaced.
+- **Known credential formats** is a switch, off by default. When it is on, Phase also replaces values that have the format of a well-known service's credentials, even when they are not stored in Phase. The formats are listed in groups: **Cloud**, **AI**, **Code**, **Messaging**, **Payments** and **Any service**. While it is off, a value that only looks like a credential, such as the password in a development connection string, is left alone.
+
+A change to the switch reaches running Phase proxies without a restart. To test the switch, copy the **Check the switch** prompt into the AI tool. With the switch on, the reply should not contain the test value. With it off, the value comes back unchanged.
+
+Whether Phase replaces values, only reports them, or does not read model traffic at all is set on the machine, not in the Console. See [Leak protection](/cli/ai#leak-protection) for where Phase reads model traffic and how to set this.
+
+![Leak protection section with Secrets stored in Phase always on, Known credential formats off, and the Check the switch prompt](/assets/images/console/agents/agent-leak-protection.webp)
+
+### Encryption
+
+Every Agent has its own key. Its tokens are made with the key, and the Phase CLI uses it to open the [App secrets and custom HTTP secrets](/console/agents/connections#how-secrets-are-stored) that the Agent is given. **Encryption** shows who holds the key:
+
+- **End-to-end encrypted**: how every Agent starts. The browser of the member who creates the Agent makes the key, and saves an encrypted copy for each Owner and Admin and for each member assigned to the Agent. Phase's servers do not hold it. Only a member who holds a copy can generate the Agent's tokens or assign other members to it, with their keyring unlocked.
+- **Server-side key management**: Phase's servers hold a copy of the key too. Members who do not hold the key can then generate the Agent's tokens. The servers can read what the Agent can read, including the secrets of end-to-end encrypted Apps it has access to.
+
+![Encryption section of an Agent's Settings tab: End-to-end encrypted, and Server-side key management with a Turn on button](/assets/images/console/agents/agent-encryption.webp)
+
+To turn on server-side key management, as an Owner or Admin who holds the Agent's key:
+
+1. Under **Encryption**, click **Turn on**.
+2. Click **Turn on** in the confirmation.
+
+<Warning>
+  Server-side key management can't be turned off.
+</Warning>
+
+Phase refuses the change while the Agent has access to an end-to-end encrypted App. Revoke that access first, then grant it again once server-side key management is on. The change is recorded in the organisation's audit log.
+
+When you give a member the Admin role on the **Members** page, your browser shares the Agent keys you hold with them. A member who was made an Admin through the API gets no copy, and sees **You do not hold this Agent's key** when they generate a token or assign members. An Owner or Admin who holds the key can then choose the Admin role for that member again on the **Members** page.
+
+The credentials of packaged service Connections are encrypted on the server for every Agent. Phase releases them only to the Phase proxy running a Workflow they are granted to.
+
+### Disable and enable
+
+Disable an Agent to stop it everywhere at once, for example when one of its tokens may have leaked, or it is doing something it should not.
+
+1. Open the Agent and go to **Settings**.
+2. In **Danger Zone**, click **Disable**. It takes effect at once, with no confirmation.
+
+While the Agent is disabled:
+
+- its tokens are refused, and so is any member running its Workflows with their own login
+- Phase proxies already running for it stop handing out credentials
+- **Generate token** is hidden, and the Agent shows a red **Disabled** badge
+
+Nothing is deleted or retired. The Agent keeps its Workflows, Connection grants, members and tokens. Connection grants with an end time still end on schedule, and pending requests still expire.
+
+To turn the Agent back on, click **Enable**. Its tokens and Workflows work again as they were. Proxies that stopped start again the next time they are run. Expired tokens stay refused.
+
+![Danger Zone of a disabled Agent with the Enable button and the Delete Agent row](/assets/images/console/agents/agent-danger-zone-disabled.webp)
+
+## Delete an Agent
+
+You need a role that can delete Agents and an assignment to the Agent: by default Owners, Admins and assigned Managers. Developers can't delete Agents.
+
+1. Open the Agent and go to **Settings**.
+2. In **Danger Zone**, under **Delete Agent**, click **Delete**.
+3. Click **Delete** in the confirmation.
+
+   ![Delete Agent confirmation dialog for Release bot](/assets/images/console/agents/delete-agent-dialog.webp)
+
+<Warning>
+  Deleting an Agent can't be undone. Phase:
+
+  - deletes its Workflows, with their context, and ends every Connection grant
+  - retires all its tokens, so they stop working at once
+  - removes its member assignments and cancels its pending requests
+
+  The Agent's page, with its **Logs** tab, is gone. Its reads and changes of App secrets stay in each App's logs and in secret history, where it is marked **(Deleted)**. The Connections it used are not deleted, because they belong to the organisation. A Connection that one of its pending setup requests added, still without a credential, is removed.
+</Warning>

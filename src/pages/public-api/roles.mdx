@@ -42,7 +42,7 @@ Roles define the set of permissions granted to users and service accounts within
 
 ### Permissions object
 
-When fetching a single role, the full permissions object is included. The permissions structure contains:
+Responses for a single role (GET, POST and PUT) include the full permissions object. The list response does not. The permissions structure contains:
 
 <Properties>
   <Property name="permissions" type="object">
@@ -51,14 +51,31 @@ When fetching a single role, the full permissions object is included. The permis
   <Property name="appPermissions" type="object">
     App-level permissions. Keys are resource class names, values are arrays of allowed actions. See [Roles & Permissions](/access-control/roles) for the full list.
   </Property>
+  <Property name="agentPermissions" type="object">
+    Agent-level permissions, which act within the Agents and Workflows a member is assigned to. Keys are `AgentWorkflows`, `AgentMemberships`, `AgentTokens` and `AgentRuntime`, values are arrays of allowed actions. The only action of `AgentRuntime` is `create`. The organisation-level Agent classes `Agents`, `AgentConnections` and `AgentRequests` go under `permissions`. Optional on custom roles: a custom role created without it has no `agentPermissions` and grants nothing within Agents. An update that leaves it out keeps the stored map. See [Permissions for Agents](/access-control/roles#permissions-for-agents).
+  </Property>
   <Property name="globalAccess" type="boolean">
-    Read-only. Returned as `true` for the built-in `Owner` and `Admin` roles and `false` otherwise. Cannot be set on custom roles — POST and PUT reject requests that include `global_access` (or `globalAccess`) under `permissions`.
+    Read-only. Returned for the built-in roles: `true` for `Owner` and `Admin`, `false` for the others. Custom roles never have global access. A custom role returns `globalAccess: false` if its permissions were last saved in the Phase Console, and has no `globalAccess` key if they were last saved through this API. Cannot be set on custom roles — POST and PUT reject requests that include `global_access` (or `globalAccess`) under `permissions`.
   </Property>
 </Properties>
 
 <Note>
-Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT, `app_permissions` snake_case is also accepted; the `permissions` payload must contain only `permissions` and `app_permissions` keys.
+Responses use camelCase keys (`appPermissions`, `agentPermissions`, `globalAccess`). On POST and PUT, either form is accepted: `app_permissions` or `appPermissions`, and `agent_permissions` or `agentPermissions`. The `permissions` payload may contain only these keys and `permissions`. `permissions` and `app_permissions` are required, `agent_permissions` is optional.
 </Note>
+
+### Permissions errors
+
+POST and PUT return `400 Bad Request` with `{"error": "<message>"}` when the `permissions` payload is not valid. The messages are:
+
+- `Missing required field: permissions (must be a JSON object)`, on POST when `permissions` is missing, empty or not an object.
+- `Permissions must be a JSON object.`, on PUT when `permissions` is not an object.
+- `Unknown top-level keys: <keys>. Allowed keys: permissions, app_permissions, agent_permissions.`
+- `Missing required keys: <keys>. Required keys: permissions, app_permissions.`
+- `<key> must be a JSON object.`, where `<key>` is `permissions`, `app_permissions` or `agent_permissions`.
+- `'<resource>' is an agent permission class; set it under agent_permissions.`, for `AgentWorkflows`, `AgentMemberships`, `AgentTokens` or `AgentRuntime` placed under `permissions`.
+- `Unknown <scope> permission class: '<resource>'. Valid classes: <classes>.`, where `<scope>` is `org`, `app` or `agent`.
+- `Unknown action '<action>' for <scope> permission class '<resource>'. Valid actions: <actions>.`
+- `Actions for '<resource>' must be an array.`
 
 ---
 
@@ -99,7 +116,7 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
             {
                 "id": "226bf078-74d5-406e-ba5b-dd68bf23326c",
                 "name": "Owner",
-                "description": null,
+                "description": "The organisation owner, limited to a single user, with full access to all resources and actions.",
                 "color": "",
                 "isDefault": true,
                 "createdAt": "2024-01-01T00:00:00Z"
@@ -107,7 +124,7 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
             {
                 "id": "151e4e7b-6e39-4ede-a064-1f7d228723c5",
                 "name": "Admin",
-                "description": null,
+                "description": "Administrative users with broad access to resources and global access to all Apps and Environments.",
                 "color": "",
                 "isDefault": true,
                 "createdAt": "2024-01-01T00:00:00Z"
@@ -115,7 +132,7 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
             {
                 "id": "6aec9df5-cd75-4645-a9d0-8b6f6aff78d6",
                 "name": "Developer",
-                "description": null,
+                "description": "Development users with limited organisation-level permissions. Requires explicit access to Apps and Environments.",
                 "color": "",
                 "isDefault": true,
                 "createdAt": "2024-01-01T00:00:00Z"
@@ -173,7 +190,7 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
     {
         "id": "6aec9df5-cd75-4645-a9d0-8b6f6aff78d6",
         "name": "Developer",
-        "description": null,
+        "description": "Development users with limited organisation-level permissions. Requires explicit access to Apps and Environments.",
         "color": "",
         "isDefault": true,
         "createdAt": "2024-01-01T00:00:00Z",
@@ -184,12 +201,38 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
                 "Apps": ["read"],
                 "Members": ["read"],
                 "ServiceAccounts": [],
-                "Roles": ["read"]
+                "ServiceAccountTokens": [],
+                "ExternalIdentities": [],
+                "Roles": ["read"],
+                "IntegrationCredentials": ["create", "read", "update"],
+                "NetworkAccessPolicies": ["read"],
+                "Logs": ["read"],
+                "SSO": [],
+                "Teams": ["read"],
+                "SCIM": [],
+                "LogStreams": [],
+                "Agents": ["create", "read", "update"],
+                "AgentConnections": [],
+                "AgentRequests": ["create", "read", "delete"]
             },
             "appPermissions": {
                 "Environments": ["read", "create", "update"],
                 "Secrets": ["create", "read", "update", "delete"],
-                "Members": ["read"]
+                "DynamicSecretLeases": ["create", "read"],
+                "RotatingSecrets": ["read"],
+                "Lockbox": ["create", "read", "update", "delete"],
+                "Logs": ["read"],
+                "Members": ["read"],
+                "ServiceAccounts": ["create"],
+                "Integrations": ["create", "read", "update", "delete"],
+                "EncryptionMode": ["read", "update"],
+                "Teams": ["read"]
+            },
+            "agentPermissions": {
+                "AgentWorkflows": ["create", "read", "update", "delete"],
+                "AgentMemberships": [],
+                "AgentTokens": ["create", "read", "delete"],
+                "AgentRuntime": ["create"]
             },
             "globalAccess": false
         }
@@ -212,7 +255,7 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
     Custom roles are not available on the Free plan. You must be on a Pro or Enterprise plan to create custom roles.
     </Note>
 
-    - The role can only include permissions that the caller's own role has. Otherwise the request returns `403 Forbidden` with `{"error": "You cannot grant permissions your own role does not include: <permissions>"}`. The error lists each extra permission as `<scope>:<resource>:<action>`, for example `permissions:SSO:create`. Callers with a global-access role (Owner or Admin) are exempt.
+    - The role can only include permissions that the caller's own role has. Otherwise the request returns `403 Forbidden` with `{"error": "You cannot grant permissions your own role does not include: <permissions>"}`. The error lists each extra permission as `<scope>:<resource>:<action>`, for example `permissions:SSO:create` or `agent_permissions:AgentTokens:create`. Callers with a global-access role (Owner or Admin) are exempt.
 
     ### JSON Body
 
@@ -223,7 +266,7 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
         The role name. Maximum 64 characters. Must be unique within the organisation (case-insensitive).
       </Property>
       <Property name="permissions" type="object">
-        The permissions object. Must contain exactly two keys: `permissions` (org-level) and `app_permissions` (app-level). The `global_access` flag cannot be set on custom roles — POST and PUT reject requests that include `global_access` (or `globalAccess`) under `permissions` with `400 Bad Request`.
+        The permissions object. Must contain `permissions` (org-level) and `app_permissions` (app-level), and may contain `agent_permissions` (Agent-level). A role created without `agent_permissions` grants nothing within Agents. The `global_access` flag cannot be set on custom roles — POST and PUT reject requests that include `global_access` (or `globalAccess`) under `permissions` with `400 Bad Request`.
       </Property>
     </Properties>
 
@@ -256,11 +299,17 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
             "Organisation": ["read"],
             "Apps": ["read"],
             "Members": ["read"],
-            "Roles": ["read"]
+            "Roles": ["read"],
+            "Agents": ["read"],
+            "AgentRequests": ["read"]
           },
           "app_permissions": {
             "Secrets": ["read"],
             "Environments": ["read"]
+          },
+          "agent_permissions": {
+            "AgentWorkflows": ["read"],
+            "AgentTokens": ["read"]
           }
         }
       }'
@@ -284,10 +333,16 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
                 'Apps': ['read'],
                 'Members': ['read'],
                 'Roles': ['read'],
+                'Agents': ['read'],
+                'AgentRequests': ['read'],
             },
             'app_permissions': {
                 'Secrets': ['read'],
                 'Environments': ['read'],
+            },
+            'agent_permissions': {
+                'AgentWorkflows': ['read'],
+                'AgentTokens': ['read'],
             },
         }
     }
@@ -311,13 +366,18 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
                 "Organisation": ["read"],
                 "Apps": ["read"],
                 "Members": ["read"],
-                "Roles": ["read"]
+                "Roles": ["read"],
+                "Agents": ["read"],
+                "AgentRequests": ["read"]
             },
             "appPermissions": {
                 "Secrets": ["read"],
                 "Environments": ["read"]
             },
-            "globalAccess": false
+            "agentPermissions": {
+                "AgentWorkflows": ["read"],
+                "AgentTokens": ["read"]
+            }
         }
     }
     ```
@@ -332,9 +392,10 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
 <Row>
   <Col>
 
-    Update a custom role's name, description, color, and/or permissions. At least one field must be provided. Default roles cannot be modified (`403 Forbidden`).
+    Update a custom role's name, description, color, and/or permissions. At least one field must be provided. Default roles cannot be modified (`403 Forbidden`). On the Free plan, the request returns `403 Forbidden` with `{"error": "Custom roles are not available on your organisation's plan."}`.
 
     - The request can only add permissions that the caller's own role has. Otherwise the request returns `403 Forbidden` with `{"error": "You cannot grant permissions your own role does not include: <permissions>"}`. This limit applies only to the permissions that the request adds. The caller can change `name`, `description`, or `color`, or remove permissions that the caller does not have. Callers with a global-access role (Owner or Admin) are exempt.
+    - When the request includes `permissions`, Phase then retires the Agent tokens that members with this role made and can no longer use. A retired token cannot be restored. See [Role changes and Agent tokens](/access-control/roles#role-changes-and-agent-tokens).
 
     ### URL parameters
 
@@ -346,7 +407,13 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
 
     ### JSON Body
 
-    When `permissions` is provided, the full object replaces the stored permissions and must contain exactly two keys: `permissions` and `app_permissions`. The camelCase variant `appPermissions` is also accepted on input. Sending `global_access` (or `globalAccess`) under `permissions` returns `400 Bad Request`.
+    When `permissions` is provided, it must contain `permissions` and `app_permissions`, and may contain `agent_permissions`. The camelCase variants `appPermissions` and `agentPermissions` are also accepted on input. Sending `global_access` (or `globalAccess`) under `permissions` returns `400 Bad Request`.
+
+    - `permissions` and `app_permissions` replace the stored maps in full.
+    - If `agent_permissions` is left out, the role keeps its stored Agent permissions. Clients written before Agents existed can update roles without removing them.
+    - To remove all Agent permissions, send `"agent_permissions": {}`.
+
+    The example request leaves out `agent_permissions`, so the response shows the Agent permissions that the role already had.
 
     <Properties>
       <Property name="name" type="string">
@@ -359,7 +426,7 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
         The new hex color code. Maximum 7 characters.
       </Property>
       <Property name="permissions" type="object">
-        The updated permissions object. Replaces the stored permissions in full.
+        The updated permissions object. Replaces the stored `permissions` and `app_permissions` in full, and the stored `agent_permissions` when it is included.
       </Property>
     </Properties>
 
@@ -403,7 +470,21 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
     }
     payload = {
         'name': 'Auditor',
-        'description': 'Read-only auditor role'
+        'description': 'Read-only auditor role',
+        'permissions': {
+            'permissions': {
+                'Organisation': ['read'],
+                'Apps': ['read'],
+                'Members': ['read'],
+                'Roles': ['read'],
+                'ServiceAccounts': ['read'],
+            },
+            'app_permissions': {
+                'Secrets': ['read'],
+                'Environments': ['read'],
+                'Logs': ['read'],
+            },
+        }
     }
 
     response = requests.put(url, json=payload, headers=headers)
@@ -433,7 +514,10 @@ Responses use camelCase keys (`appPermissions`, `globalAccess`). On POST and PUT
                 "Environments": ["read"],
                 "Logs": ["read"]
             },
-            "globalAccess": false
+            "agentPermissions": {
+                "AgentWorkflows": ["read"],
+                "AgentTokens": ["read"]
+            }
         }
     }
     ```

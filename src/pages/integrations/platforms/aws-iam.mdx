@@ -35,7 +35,7 @@ Set up an IAM Role that Phase will assume to create short-lived IAM users for dy
 
 The Phase Console can write the role for you:
 
-1. In the Phase Console, go to Integrations > Third-party credentials, click AWS (under Add credentials, if you already have some) and select the Assume Role tab.
+1. In the Phase Console, go to Integrations and, on the [Integrations](/console/integrations) tab, click Add integration. Choose AWS and select the Assume Role tab.
 2. Enter your 12-digit AWS account ID.
 3. Copy the script from the **IAM dynamic secrets** tab and run it in [AWS CloudShell](https://console.aws.amazon.com/cloudshell/home), signed in to that account. It creates a role that Phase can assume only with the External ID Phase made for your organisation, and gives it the permissions from Step 1 below. It's safe to run again, and running the AWS Secrets Manager tab too adds that integration to the same role.
 4. Choose a Region, give the credentials a Name, and click **Verify and save**.
@@ -84,7 +84,7 @@ After running the command, note the Policy ARN (e.g., `arn:aws:iam::YOUR_ACCOUNT
 
 Phase Cloud assumes every customer's role from the same AWS role. The External ID is what limits your role to your Phase organisation, so Phase makes it for you, and it can't be changed. It isn't a secret.
 
-1. In the Phase Console, go to Integrations > Third-party credentials.
+1. In the Phase Console, go to Integrations and, on the [Integrations](/console/integrations) tab, click Add integration.
 2. Click AWS and select the Assume Role tab.
 3. Copy the External ID shown under "Setting it up another way?". Keep the form open until you save in Step 4.
 
@@ -130,7 +130,7 @@ aws iam attach-role-policy --role-name phase-console-aws-iam-dynamic-secrets-int
 
 ### Step 4: Configure Credentials in Phase Console
 
-1. Return to the Phase Console form you copied the External ID from (Integrations > Third-party credentials > AWS > Assume Role).
+1. Return to the Phase Console form you copied the External ID from (Integrations > Add integration > AWS > Assume Role).
 2. Paste the Role ARN from Step 3 into Role ARN.
 3. Select Region, give it a Name, and click **Verify and save**. Phase checks that it can assume the role with the External ID, and refuses a role it can assume without one.
 
@@ -314,7 +314,7 @@ Copy the `AccessKeyId` and `SecretAccessKey`.
 
 ### Step 6: Configure Credentials in Phase
 
-1. In Phase Console, go to Integrations > Third-party credentials.
+1. In Phase Console, go to Integrations and, on the Integrations tab, click Add integration.
 2. Click AWS and choose Access Keys.
 3. Paste the Access Key ID and Secret Access Key, select Region, give it a Name, and Save.
 
