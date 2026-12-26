@@ -8,7 +8,8 @@ import tailwindConfig from 'tailwind.config'
 const fullConfig = resolveConfig(tailwindConfig)
 const colors = fullConfig.theme.colors
 
-export function Diagram({ children, caption }) {
+// minWidth (px): scroll a wide diagram on small screens instead of shrinking its text
+export function Diagram({ children, caption, minWidth }) {
   const containerRef = useRef(null)
   const [isClient, setIsClient] = useState(false)
   const [isDark, setIsDark] = useState(false)
@@ -126,7 +127,11 @@ export function Diagram({ children, caption }) {
   return (
     <figure className="not-prose my-8">
       <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-transparent p-6 dark:border-zinc-800">
-        <div ref={containerRef} className="flex justify-center" />
+        <div
+          ref={containerRef}
+          className="flex justify-center"
+          style={{ minWidth }}
+        />
       </div>
       {caption && (
         <figcaption className="mt-3 text-center text-sm text-zinc-600 dark:text-zinc-400">

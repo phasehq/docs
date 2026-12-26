@@ -66,11 +66,11 @@ Ask only what's needed (some may already be known from Phase 2):
 Run automatically:
 
 ```bash
-curl -o docker-compose.yml https://raw.githubusercontent.com/phasehq/console/main/docker-compose.yml
-curl -o .env.example https://raw.githubusercontent.com/phasehq/console/main/.env.example
+curl -o docker-compose.yml https://raw.githubusercontent.com/phasehq/phase/main/docker-compose.yml
+curl -o .env.example https://raw.githubusercontent.com/phasehq/phase/main/.env.example
 mkdir -p nginx
-curl -o nginx/default.conf https://raw.githubusercontent.com/phasehq/console/main/nginx/default.conf
-curl -o nginx/Dockerfile https://raw.githubusercontent.com/phasehq/console/main/nginx/Dockerfile
+curl -o nginx/default.conf https://raw.githubusercontent.com/phasehq/phase/main/nginx/default.conf
+curl -o nginx/Dockerfile https://raw.githubusercontent.com/phasehq/phase/main/nginx/Dockerfile
 ```
 
 #### 4b. Write configure-env.sh

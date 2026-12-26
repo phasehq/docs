@@ -31,6 +31,19 @@ Choose your preferred method for authenticating Phase with AWS:
 
 Set up an IAM Role that Phase will assume to create short-lived IAM users for dynamic secrets. Create a policy with the required permissions, then create a role that trusts Phase with an External ID.
 
+### Quick setup with AWS CloudShell
+
+The Phase Console can write the role for you:
+
+1. In the Phase Console, go to Integrations > Third-party credentials, click AWS (under Add credentials, if you already have some) and select the Assume Role tab.
+2. Enter your 12-digit AWS account ID.
+3. Copy the script from the **IAM dynamic secrets** tab and run it in [AWS CloudShell](https://console.aws.amazon.com/cloudshell/home), signed in to that account. It creates a role that Phase can assume only with the External ID Phase made for your organisation, and gives it the permissions from Step 1 below. It's safe to run again, and running the AWS Secrets Manager tab too adds that integration to the same role.
+4. Choose a Region, give the credentials a Name, and click **Verify and save**.
+
+**Note**: CloudShell asks you to confirm before it pastes a script of more than one line. Click **Paste** to run it.
+
+To set the role up by hand instead, follow the steps below.
+
 ### Step 1: Create IAM Policy for IAM Dynamic Secrets (in your AWS account)
 
 This policy lets Phase create and manage ephemeral (dynamic) IAM users and their access keys.
@@ -67,12 +80,13 @@ aws iam create-policy --policy-name phase-console-aws-iam-dynamic-secrets-policy
 
 After running the command, note the Policy ARN (e.g., `arn:aws:iam::YOUR_ACCOUNT_ID:policy/phase-console-aws-iam-dynamic-secrets-policy`).
 
-### Step 2: Obtain External ID from Phase Console
+### Step 2: Copy the External ID from the Phase Console
+
+Phase Cloud assumes every customer's role from the same AWS role. The External ID is what limits your role to your Phase organisation, so Phase makes it for you, and it can't be changed. It isn't a secret.
 
 1. In the Phase Console, go to Integrations > Third-party credentials.
 2. Click AWS and select the Assume Role tab.
-3. Click Generate next to EXTERNAL ID and copy it.
-   ![Generate External ID in Phase Console UI](/assets/images/platform-integrations/aws/assumerole/aws-assumerole.webp)
+3. Copy the External ID shown under "Setting it up another way?". Keep the form open until you save in Step 4.
 
 ### Step 3: Create IAM Role (in your AWS account)
 
@@ -116,12 +130,9 @@ aws iam attach-role-policy --role-name phase-console-aws-iam-dynamic-secrets-int
 
 ### Step 4: Configure Credentials in Phase Console
 
-1. Return to the Phase Console (Integrations > Third-party credentials > AWS > Assume Role).
-2. Paste the Role ARN in ARN (From step 3) OF ROLE TO BE ASSUMED.
-3. Ensure EXTERNAL ID matches what you generated.
-4. Select Region, give it a Name, and click Save.
-
-   ![Assume Role credentials filled in the Phase Console](/assets/images/platform-integrations/aws/assumerole/aws-assumerole.webp)
+1. Return to the Phase Console form you copied the External ID from (Integrations > Third-party credentials > AWS > Assume Role).
+2. Paste the Role ARN from Step 3 into Role ARN.
+3. Select Region, give it a Name, and click **Verify and save**. Phase checks that it can assume the role with the External ID, and refuses a role it can assume without one.
 
 ## Self-hosted Phase
 
@@ -129,7 +140,9 @@ aws iam attach-role-policy --role-name phase-console-aws-iam-dynamic-secrets-int
 Please make sure to have set-up the [AWS integration](/self-hosting/configuration/envars#aws-integration) for your self-hosted Phase instance. This provides the primary IAM Role or User that Phase will use to assume other roles, including the one for IAM dynamic secrets.
 </Note>
 
-To set up dynamic secret integration with your self-hosted Phase instance, create a dedicated IAM Role in your AWS account that the primary integration principal can assume.
+To set up dynamic secret integration with your self-hosted Phase instance, create a dedicated IAM Role in your AWS account that the primary integration principal can assume with the External ID Phase makes.
+
+The [quick setup with AWS CloudShell](#quick-setup-with-aws-cloud-shell) works here too: the script names your instance's principal for you.
 
 ### Step 1: Create IAM Policy for IAM Dynamic Secrets
 
@@ -181,7 +194,7 @@ Note the Policy ARN for Step 2.
 
 This role will be assumed by your Phase instance's primary AWS integration principal (IMDS/IRSA/Access Keys).
 
-1. Create a file named `phase-iam-ds-trust-policy.json` with the following content. Replace `"<ARN_OF_YOUR_PHASE_INTEGRATION_PRINCIPAL>"` with the ARN of the IAM Role or User configured in your self-hosted integration.
+1. Create a file named `phase-iam-ds-trust-policy.json` with the following content. Replace `"<ARN_OF_YOUR_PHASE_INTEGRATION_PRINCIPAL>"` with the ARN of the IAM Role or User configured in your self-hosted integration, and `"<EXTERNAL_ID_FROM_PHASE>"` with the External ID shown in the Phase Console's AWS Assume Role form (Integrations > Third-party credentials > AWS). Keep that form open until you save in Step 3.
 
 ```json
 {
@@ -192,7 +205,12 @@ This role will be assumed by your Phase instance's primary AWS integration princ
       "Principal": {
         "AWS": "<ARN_OF_YOUR_PHASE_INTEGRATION_PRINCIPAL>"
       },
-      "Action": "sts:AssumeRole"
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": {
+          "sts:ExternalId": "<EXTERNAL_ID_FROM_PHASE>"
+        }
+      }
     }
   ]
 }
@@ -219,13 +237,9 @@ aws iam attach-role-policy \
 
 ### Step 3: Configure Credentials in Phase
 
-1. In the Phase Console, navigate to Integrations > Third-party credentials.
-2. Click Add credentials, select AWS, and choose the Assume Role tab.
-3. Paste the Role ARN from Step 2.3 into ARN OF ROLE TO BE ASSUMED.
-4. The EXTERNAL ID field can be left blank unless you require it for cross-account constraints.
-5. Select Region, provide a Name, and click Save.
-
-   ![Assume Role credentials in the Phase Console](/assets/images/platform-integrations/aws/assumerole/aws-assumerole.webp)
+1. Return to the Phase Console's AWS Assume Role form you copied the External ID from.
+2. Paste the Role ARN from Step 2.3 into Role ARN.
+3. Select Region, provide a Name, and click **Verify and save**. Phase checks that it can assume the role with the External ID, and refuses a role it can assume without one.
 
   </TabPanel>
   <TabPanel title="Access Keys" slug="access-keys">
@@ -316,7 +330,7 @@ AWS IAM Dynamic Secrets allow you to create temporary AWS credentials that can b
 To create an AWS IAM Dynamic Secret, you will need to provide the following information:
 
 - **Authentication credentials**: You can choose to authenticate using either an IAM Role or Access Keys.
-  - If you choose **IAM Role**, you will need to provide the Role ARN and External ID (if applicable).
+  - If you choose **IAM Role**, you will need to provide the Role ARN. Phase makes the External ID.
   - If you choose **Access Keys**, you will need to provide the Access Key ID and Secret Access Key.
 - **IAM User template**: A template string used to create unique IAM usernames. The template must include the `{{random}}` variable, which will be replaced with a random string when the user is created. You can also include a prefix or suffix to make the usernames more identifiable.
 - **AWS IAM Path**: The path for the IAM user. This is optional and defaults to `/phase/<org_name>/<app_name>/<environment_name>/<secret_path>`.

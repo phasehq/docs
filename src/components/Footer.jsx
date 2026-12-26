@@ -330,7 +330,7 @@ function SmallPrint() {
         &copy; {new Date().getFullYear()} Phi Security Inc.
       </p>
       <div className="flex gap-4">
-        <SocialLink href="https://github.com/phasehq/console" icon={GitHubIcon}>
+        <SocialLink href="https://github.com/phasehq/phase" icon={GitHubIcon}>
           Star us on GitHub
         </SocialLink>
         <SocialLink href="https://slack.phase.dev" icon={SlackIcon}>
