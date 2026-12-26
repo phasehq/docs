@@ -358,6 +358,14 @@ export const navigation = [
         href: '/integrations/platforms/aws-iam',
       },
       {
+        title: 'AWS IAM key rotation',
+        href: '/integrations/platforms/aws-iam-rotation',
+      },
+      {
+        title: 'AWS ElastiCache',
+        href: '/integrations/platforms/aws-elasticache',
+      },
+      {
         title: 'AWS Elastic Container Service',
         href: '/integrations/platforms/aws-elastic-container-service',
       },

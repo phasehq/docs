@@ -1,0 +1,105 @@
+import { Tag } from '@/components/Tag'
+import { DocActions } from '@/components/DocActions'
+
+export const description = 'Rotate the password of an Amazon ElastiCache for Valkey or Redis OSS user with Phase Rotating Secrets.'
+
+<Tag variant="small">INTEGRATE</Tag>
+
+# AWS ElastiCache — Rotating Secrets
+
+Phase rotates the password of an [Amazon ElastiCache](https://aws.amazon.com/elasticache/) user on a schedule, for Valkey and Redis OSS caches that use [role-based access control](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Clusters.RBAC.html). An ElastiCache user can have two passwords, so the previous password keeps working until its revocation delay ends. Phase can rotate a user you already have, or create a user for the Rotating Secret.
+
+Memcached caches aren't supported.
+
+See [Rotating Secrets](/console/rotating-secrets) for the general lifecycle.
+
+<DocActions />
+
+### Prerequisites
+
+- A Valkey or Redis OSS cache with a user group for access control. In-transit encryption (TLS) is required for this.
+
+## Add AWS credentials to Phase
+
+Phase calls ElastiCache with AWS credentials saved in **Integrations** > **Third-party credentials**. An **Assume Role** credential is recommended.
+
+### Quick setup with AWS CloudShell
+
+1.  In the Phase Console, go to **Integrations** > **Third-party credentials**, click **AWS** and select the **Assume Role** tab.
+2.  Enter your 12-digit **AWS account ID**.
+3.  Copy the script from the **ElastiCache rotation** tab and run it in [AWS CloudShell](https://console.aws.amazon.com/cloudshell/home), signed in to that account. If you already set up a role for another AWS integration, run this tab's script too: it adds these permissions to the same role.
+4.  Choose the **AWS Region**, give the credentials a **Name**, and click **Verify and save**.
+
+**Note**: CloudShell asks you to confirm before it pastes a script of more than one line. Click **Paste** to run it.
+
+### Set up the role by hand
+
+Follow the role setup in [AWS Secrets Manager](/integrations/platforms/aws-secrets-manager#aws-authentication-setup), and attach this policy instead of the Secrets Manager one:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PhaseElastiCacheRotation",
+      "Effect": "Allow",
+      "Action": [
+        "elasticache:DescribeUsers",
+        "elasticache:DescribeUserGroups",
+        "elasticache:ModifyUser",
+        "elasticache:CreateUser",
+        "elasticache:DeleteUser",
+        "elasticache:ModifyUserGroup",
+        "elasticache:ListTagsForResource",
+        "elasticache:AddTagsToResource"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+If Phase only rotates users you already have, `elasticache:DescribeUsers`, `elasticache:ListTagsForResource` and `elasticache:ModifyUser` are enough.
+
+## Create a Rotating Secret
+
+Open an Environment, click **New Secret** > **Rotating Secret**, and pick **AWS ElastiCache**. Choose the AWS credentials from above.
+
+### Provider config
+
+- **Region**: the region of the cache.
+- **ElastiCache user**: search for a user and pick it, or pick **New user** at the top of the list for a user Phase creates. If no user has the name you type, **New user** takes that name. If the region has no users Phase can rotate, the form starts on **New user**.
+
+For an existing user, ElastiCache doesn't reveal passwords, so the first rotation replaces the user's current passwords. Update anything that still uses the old password when the first value appears, or rotate a new user instead. ElastiCache's built-in `default` user can't be changed, so it isn't listed.
+
+For a new user, enter:
+
+- **User ID** and **Username**: AWS stores the ID in lower case. The username is what clients log in with.
+- **Access string**: the user's permissions, such as `on ~app:* +@read +@write`. Defaults to `on ~* +@all`.
+- **User group**: Phase adds the user to this group, so caches using the group accept it. The user gets the group's engine, Valkey or Redis OSS. AWS's own `default.iam-user-group` can't be changed, so it isn't listed.
+
+Phase tags the user it creates with `phase-rotating-secret`, and deletes it when you delete the Rotating Secret. Phase never takes over or deletes a user it didn't create.
+
+Each user can have only one Rotating Secret. When you set up rotation in another Environment, pick a different user there.
+
+### Outputs
+
+- **username**: typically `REDIS_USERNAME`.
+- **password**: typically `REDIS_PASSWORD`.
+
+Click **Create**. Phase sets the first password and the values appear under the names you chose.
+
+## Operational notes
+
+- **Changes take a few minutes.** ElastiCache needs about 4 minutes to apply a password change, and shows the user as "modifying" until it's done. Phase shows **Rotating in AWS** meanwhile and keeps serving the current password, which still works. It switches your secrets to the new password once ElastiCache has applied it, and the revocation delay starts then.
+- **The shortest rotation interval is 10 minutes.** Adding the new password and removing the old one are two changes, and ElastiCache takes about 4 minutes to apply each. Phase waits for ElastiCache to finish before it starts another rotation, so a long revocation delay can push the next one back a few minutes.
+- **Two passwords at most.** Each rotation keeps the current password next to the new one. If a rotation would need a third, Phase revokes the expiring password early. Keep the revocation delay shorter than the rotation interval.
+- **Revoking** sets the user's passwords to the ones still in use.
+- **One AWS account.** A Rotating Secret stays in the account its user is in, so you can only switch it to other credentials for that account.
+- **Deleting the Rotating Secret** deletes the user if Phase created it. For an existing user, all the passwords Phase set stop working at once: Phase replaces them with a random one that it doesn't keep. ElastiCache takes a few minutes to apply that, so wait before you set up rotation for the same user again.
+
+## Troubleshooting
+
+- **"signs in with IAM"**: the user uses IAM authentication, so it has no password to rotate.
+- **AWS is busy (`InvalidUserState`)**: the user or its group is still applying a change. Phase retries.
+- **`AccessDenied`**: the role is missing the **ElastiCache rotation** permissions. Run that tab's script again.
