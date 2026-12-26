@@ -25,7 +25,7 @@ Phase AI gives AI coding tools, such as Claude Code, Codex, OpenCode and Grok Bu
 
 ## Prerequisites
 
-- The [Phase CLI](/cli/install), installed and up to date.
+- The [Phase CLI](/cli/install) v3.0.0 or later. A self-hosted Phase Console must be v2.88.0 or later.
 - An Agent and a Workflow in the Phase Console. The Workflow needs no Connections to start: the Agent asks for what it needs.
 - A supported AI tool: [Claude Code](/integrations/agents/claude-code), [Codex](/integrations/agents/codex), [OpenCode](/integrations/agents/opencode), [Grok Build](/integrations/agents/cursor) or [VS Code Copilot](/integrations/agents/vscode-copilot). Any other tool can run through [`phase ai run`](#run-a-tool-or-a-command).
 
@@ -87,7 +87,7 @@ It ends with any step you have to take, and a first prompt to try.
 
 Open a new session or chat in the tool and try the prompt `phase ai enable` suggests. Restart the tool only if it does not pick up Phase. For Codex, first open the Codex CLI, run `/hooks`, and trust every hook from `phase-ai-bootstrap@phase-cli-local`.
 
-After you update the Phase CLI, run `phase ai enable` again to refresh the skill and the hooks.
+After you update the Phase CLI, run `phase ai enable` again to refresh the skill and the hooks. If you used AI mode in v2.3.3 or earlier, commands remind you until you do.
 
 ## How each tool uses Phase
 
@@ -435,7 +435,7 @@ Run it yourself; AI tools are not allowed to.
 - **Calls are recorded.** The first call of each kind (the same Connection, host, method and result) is recorded in the Agent's log in the Console, and the same kind again within 10 minutes is counted. Every response from a Connection's host carries an `X-Phase-Event-Id` header with the ID of its recorded event, so you can find it.
 - **Secret values are replaced** before they reach a model, where the Phase Interceptor reads the tool's model traffic. An Agent login is refused secret values where it doesn't.
 - **Your login stays in the CLI.** AI tools never see your Phase token. The proxy URL's password only works with the running proxy.
-- **Setup stays with you.** AI tools can't run `phase ai enable`, `phase ai disable` or `phase ai run --replace`.
+- **Turning Phase off stays with you.** An AI tool can run `phase ai enable` to set itself up, but `phase ai disable`, `phase down` and `phase ai run --replace` are refused to it. The CLI tells an AI tool by what it can detect, so this guards against mistakes.
 
 <Note>
 The masking and the refusals are done by the CLI. An Agent token can still call the Phase API directly, and it can be read by programs that run as you. Treat an Agent token like any other credential.
@@ -446,5 +446,6 @@ The masking and the refusals are done by the CLI. An Agent token can still call 
 - **Grok Build (formerly Cursor).** Egress leak protection is not supported: Grok Build sends conversation content to its service in a compressed form that this version of Phase does not read. Connections work. See [Grok Build](/integrations/agents/cursor).
 - **No tunnel on Windows.** `phase up` runs on macOS and Linux. On Windows, start the tool with `phase ai run` for its model traffic to be read.
 - **Linux tunnel.** `phase up` on Linux has been tested in containers only, not yet on a Linux machine.
+- **No sandbox.** Phase does not isolate the AI tool. It runs as your user, so it can read what you can, including your own saved Phase login. For an agent you don't trust, use a separate user or machine with only an Agent login.
 - **Unknown values.** A value the CLI has never fetched on this machine is unknown to Phase, unless it is a Phase token, or known credential formats are on and a pattern rule matches it. See [Which values Phase knows](#which-values-phase-knows).
 - **Split or changed values.** A value written in pieces, reversed or otherwise changed is not recognised. Leak protection guards against accidents, not against a process that sets out to get a value past it.

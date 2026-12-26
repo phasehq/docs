@@ -520,6 +520,13 @@ For local testing, Cloudflare's [test keys](https://developers.cloudflare.com/tu
 
     Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) container.
   </Property>
+  <Property name="DATABASE_CONN_MAX_AGE" type="number (Optional)">
+    How many seconds a backend worker keeps its database connection open between requests. Defaults to `60`. `0` closes it after every request.
+
+    Your database or connection pooler should allow at least the number of backend containers × `GUNICORN_WORKERS` (up to 8 per container by default), plus a few for background jobs. If it allows fewer, set this to `0`. Available from Console v2.88.0.
+
+    Referenced by the [`backend`](https://hub.docker.com/r/phasehq/backend) container.
+  </Property>
   <Property name="DATABASE_SSL" type="boolean">
     Enables or disables SSL/TLS for database connections. Defaults to `False`. 
     

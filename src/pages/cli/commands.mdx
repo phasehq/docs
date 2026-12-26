@@ -94,7 +94,7 @@ To view all available commands and their descriptions, run:
 Authenticate with Phase using the CLI on your own machine. The `phase auth` command lets you log in to either Phase Cloud or a Self-hosted instance of Phase.
 
 <Note>
-Phase CLI will automatically look for `PHASE_HOST` and/or `PHASE_SERVICE_TOKEN` environment variables to authenticate with the Phase Service. If any are present, this will override any authentication medium previously chosen.
+When `PHASE_SERVICE_TOKEN` is set, the CLI uses that token instead of your saved login, on the Console that `PHASE_HOST` names, or Phase Cloud without it. When only `PHASE_HOST` is set, it must name the same Console as your saved login. Otherwise the CLI stops with an error, so a saved token is never sent to another host.
 For more details, see [Environment Variables](commands#environment-variables).
 </Note>
 
@@ -812,7 +812,7 @@ AWS_SECRET_ACCESS_KEY="V5yWXDe82Gohf9DYBhpatYZ74a5fiKfJVx8rx6W1"
 **Notes**:
 
 - The `export` command allows you to export secrets in various formats:
-  - `dotenv` (.env): Key-value pairs in a simple text format with values wrapped in double quotes
+  - `dotenv` (.env): Key-value pairs in a simple text format with values wrapped in single quotes, so a shell or Docker Compose reads them as they are. A value that contains a single quote is wrapped in double quotes and escaped. Line breaks are kept as line breaks
   - `kv`: Simple key-value pairs with uppercase keys and raw values
   - `json`: JavaScript Object Notation, useful for integration with various tools and languages
   - `csv`: Comma-Separated Values, a simple text format for tabular data
@@ -1582,7 +1582,7 @@ Example:
 
 Type: String
 
-Description: A full URL to the REST API of the Phase Service
+Description: The URL of your Phase Console. Use it with `PHASE_SERVICE_TOKEN`, or to choose the Console for `phase auth`. With a saved login, it must name the Console that login belongs to
 
 Example:
 
