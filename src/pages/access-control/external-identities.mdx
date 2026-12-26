@@ -202,6 +202,7 @@ phase auth --mode azure --service-account-id 0f1a2b3c-4d5e-6789-abcd-ef012345678
 - `--service-account-id` (Required): The ID of the Service Account that has the External Identity bound to it
 - `--ttl` (Optional): Token TTL in seconds. Defaults to the configured Default TTL of the external identity
 - `--no-store` (Optional): Print the access token & metadata to STDOUT without logging in
+- `--insecure-storage` (Optional): Keep the token in plain text in the Phase config file when the machine has no system keystore, as on most servers. Without it, a login that saves the token needs a keystore
 - `--azure-resource` (Optional, Azure only): Azure AD resource/audience for the token request. Default: `https://management.azure.com/`
 
 ### API Authentication
