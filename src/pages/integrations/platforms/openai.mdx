@@ -39,7 +39,7 @@ In the Phase Console, go to **Integrations** in the sidebar and click **Add inte
 
 Open an Environment, click **New Secret → Rotating Secret**, and pick **OpenAI**.
 
-![Rotating Secret with OpenAI: provider and root credentials](/assets/images/console/rotating-secrets/create-rotating-secret-step-1.webp)
+![Rotating Secret with OpenAI: service credentials](/assets/images/console/rotating-secrets/create-rotating-secret-step-1.webp)
 
 ### Provider config
 
@@ -58,7 +58,7 @@ OpenAI yields three values per minted service account. Choose env-variable names
 
 ![OpenAI outputs and schedule](/assets/images/console/rotating-secrets/create-rotating-secret-step-3.webp)
 
-Click **Create and mint**. Phase calls `POST /v1/organization/projects/{project_id}/service_accounts` and the first credential's API key appears under the name you chose.
+Click **Create**. Phase calls `POST /v1/organization/projects/{project_id}/service_accounts` and the first credential's API key appears under the name you chose.
 
 ## Operational notes
 
